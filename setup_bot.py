@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""One-time setup for doom_Telegram_game: commands, descriptions
+RU/EN, avatar (assets/avatar.png, drawn by assets/make_avatar.py).
+Needs BOT_TOKEN in .env. Run: python3 setup_bot.py"""
+import json
+import os
+import pathlib
+import urllib.request
+
+import bot as game_bot
+
+ROOT = pathlib.Path(__file__).resolve().parent
+COMMANDS = {
+    "ru": [("start", "🔥 Играть в Hell Maze"),
+           ("server", "🌐 Главный сервер: онлайн"),
+           ("controls", "⚙️ Управление")],
+    "en": [("start", "🔥 Play Hell Maze"),
+           ("server", "🌐 Main server: online"),
+           ("controls", "⚙️ Controls")],
+}
+DESCRIPTION = {
+    "ru": "🔥 Hell Maze — ретро-шутер в Telegram. Лабиринт, демоны, "
+          "главный мультиплеерный сервер: играй со всеми, чат и счёт. "
+          "Управление на выбор: кнопки, джойстик, свайп.",
+    "en": "🔥 Hell Maze — a retro shooter inside Telegram. Maze, "
+          "demons, one main multiplayer server: play with everyone, "
+          "chat and score. Controls: buttons, joystick or swipe.",
+}
+SHORT = {"ru": "🔥 Ретро-шутер в Telegram + мультиплеерный сервер",
+         "en": "🔥 Retro shooter in Telegram + multiplayer server"}
+
+
+def set_avatar(token):
+    path = ROOT / "assets" / "avatar.png"
+    if not path.exists():
+        print("avatar: assets/avatar.png нет — python3 assets/make_avatar.py")
+        return
+    boundary = "hellmaze-boundary"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; "
+            f"name=\"photo\"; filename=\"avatar.png\"\r\n"
+            f"Content-Type: image/png\r\n\r\n").encode() \
+        + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/setMyProfilePhoto",
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        print("avatar", json.loads(
+            urllib.request.urlopen(req, timeout=30).read()).get("ok"))
+    except Exception as e:
+        print("avatar failed (поставь вручную в BotFather):", e)
+
+
+def main():
+    game_bot.load_env()
+    token = os.environ.get("BOT_TOKEN", "")
+    if not token:
+        raise SystemExit("BOT_TOKEN не задан в .env")
+    api = game_bot.Api(token)
+    me = api.call("getMe").get("result") or {}
+    print("bot:", me.get("first_name"), "@" + str(me.get("username")))
+    for lang in ("ru", "en"):
+        print(lang, "commands", api.call(
+            "setMyCommands", language_code=lang,
+            commands=[{"command": c, "description": d}
+                      for c, d in COMMANDS[lang]]).get("ok"))
+        print(lang, "description", api.call(
+            "setMyDescription", language_code=lang,
+            description=DESCRIPTION[lang]).get("ok"))
+        print(lang, "short", api.call(
+            "setMyShortDescription", language_code=lang,
+            short_description=SHORT[lang]).get("ok"))
+    set_avatar(token)
+
+
+if __name__ == "__main__":
+    main()

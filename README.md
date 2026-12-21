@@ -8,7 +8,7 @@ HTML widget (Bot API 10.4 `sendWidget`), plus a fuller Mini App version.
 
 ## Widget version — `widget.html`
 
-- One self-contained HTML document: **7,806 bytes raw, 3,376 bytes after
+- One self-contained HTML document: **9,927 bytes raw, 4,060 bytes after
   zlib level 9** (limits: 32,768 / 4,096).
 - QuickJS sandbox, no network, canvas 2D, `requestAnimationFrame`.
 - Raycasting engine, 16×16 maze, 4 wall types with brick shading,
@@ -103,3 +103,29 @@ network access, so multiplayer lives in the Mini App version.
 Buttons / joystick / swipe-to-turn, autofire, sensitivity slider,
 left-handed layout, WASD+arrows+mouse in the Mini App. Settings are
 saved (`localStorage`) in both the widget and the Mini App.
+
+## 🤖 Game bot — `doom_Telegram_game` (`bot.py`)
+
+The bot is named **doom_Telegram_game**; a Telegram username must end
+in `bot`, so use **`doom_telegram_game_bot`** (fallback:
+`doomtelegramgame_bot`).
+
+Create it in @BotFather (2 minutes, token never goes into chat):
+
+1. `/newbot` → name: `doom_Telegram_game` →
+   username: `doom_telegram_game_bot`
+2. Copy `.env.example` to `.env`, paste the token as `BOT_TOKEN`.
+3. `python3 assets/make_avatar.py` (avatar drawn in code, no AI art),
+   then `python3 setup_bot.py` — sets commands, RU/EN descriptions
+   and the avatar.
+4. `python3 server.py --port 8766` (main multiplayer server) and
+   `python3 bot.py`.
+
+`/start` shows a big **🔥 Играть** button plus **🌐 Главный сервер**
+(live online/uptime from `server.py` `/api/status`), controls help
+and about. With `GAME_URL` set to a public HTTPS URL of `index.html`
+the button opens the Mini App (multiplayer); without it the bot
+sends the in-message HTML widget and, if Telegram has not enabled
+widgets for the bot yet, explains honestly what to configure.
+For the Mini App also register the URL in @BotFather `/newapp`
+(short name e.g. `hellmaze` → `t.me/doom_telegram_game_bot/hellmaze`).
