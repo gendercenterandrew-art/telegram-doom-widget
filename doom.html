@@ -1,0 +1,75 @@
+<!doctype html><html lang=ru><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DOOM — Freedoom в Telegram</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;background:#0d0505;color:#fff;font-family:system-ui;user-select:none;overflow:hidden}
+#bar{display:flex;gap:8px;align-items:center;padding:6px 8px;background:#1a0808;font-weight:700}
+#bar a{color:#fbbf24;text-decoration:none}button{background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700}
+#wrap{position:relative}canvas{width:100%;display:block;background:#000;touch-action:none;image-rendering:pixelated}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:#000c;text-align:center;padding:20px}
+#ctl{display:flex;justify-content:space-between;align-items:end;padding:8px}
+#joy{width:132px;height:132px;border-radius:50%;background:#fff1;position:relative;touch-action:none}
+#knob{width:54px;height:54px;border-radius:50%;background:#b91c1c;position:absolute;left:39px;top:39px}
+.btns{display:grid;grid-template-columns:64px 64px;gap:8px}.btns button{height:64px;border-radius:50%;font-size:13px}
+#fire{background:#dc2626;font-size:16px}
+small{opacity:.8}
+</style></head><body>
+<div id=bar><a href="/">← Меню</a><span>🔥 DOOM · Freedoom</span><span id=who></span>
+<button id=fs>⛶</button><button id=esc>ESC</button></div>
+<div id=wrap><canvas id=canvas tabindex=0 oncontextmenu="event.preventDefault()"></canvas>
+<div id=load><h2>Настоящий DOOM</h2><div>Движок doomgeneric (открытый код id Software, GPL) + Freedoom — свободный WAD, без пиратских ассетов.</div>
+<button id=start style="font-size:20px;padding:16px 28px">▶ ИГРАТЬ</button>
+<small>Загрузка ~30 МБ один раз. Клавиатура: стрелки/WASD, Ctrl огонь, пробел действие, Shift бег, 1–7 оружие, Tab карта, Esc меню. Мышь и геймпад поддерживаются движком.</small>
+<div id=st></div></div></div>
+<div id=ctl><div id=joy><div id=knob></div></div>
+<div class=btns><button data-k="Space">🚪<br>Действие</button><button id=fire data-k="ControlLeft">🔫<br>ОГОНЬ</button>
+<button data-k="ShiftLeft">🏃<br>Бег</button><button data-k="Enter">⏎<br>Enter</button></div></div>
+<div style="text-align:center"><small>Левый джойстик — движение · свайп по экрану — взгляд · огонь можно держать одновременно · оружие: 
+<button data-w="Digit1">1</button><button data-w="Digit2">2</button><button data-w="Digit3">3</button><button data-w="Digit4">4</button><button data-w="Digit5">5</button></small></div>
+<script>
+var tg=window.Telegram&&Telegram.WebApp;try{tg.ready();tg.expand();if(tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
+try{var u=tg.initDataUnsafe.user;if(u)document.getElementById('who').textContent='· '+(u.first_name||'')}catch(e){}
+var stats=JSON.parse(localStorage.getItem('doom_stats')||'{"sessions":0,"seconds":0}');
+document.getElementById('st').textContent='Сессий: '+stats.sessions+' · сыграно минут: '+Math.round(stats.seconds/60);
+var t0=Date.now();setInterval(function(){stats.seconds+=5;localStorage.setItem('doom_stats',JSON.stringify(stats))},5000);
+function key(code,down){var opts={code:code,key:code,bubbles:true,cancelable:true};
+ document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',opts));
+ var c=document.getElementById('canvas');c.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',opts))}
+function tap(code){key(code,true);setTimeout(function(){key(code,false)},90)}
+document.querySelectorAll('[data-k]').forEach(function(b){var k=b.dataset.k;
+ b.addEventListener('pointerdown',function(e){e.preventDefault();key(k,true)});
+ ['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){key(k,false)})})});
+document.querySelectorAll('[data-w]').forEach(function(b){b.addEventListener('click',function(){tap(b.dataset.w)})});
+document.getElementById('esc').onclick=function(){tap('Escape')};
+document.getElementById('fs').onclick=function(){var w=document.getElementById('wrap');if(w.requestFullscreen)w.requestFullscreen()};
+// joystick -> arrow keys, multitouch independent from fire/look
+var joy=document.getElementById('joy'),knob=document.getElementById('knob'),held={};
+function setHeld(code,on){if(held[code]==on)return;held[code]=on;key(code,on)}
+function joyMove(e){var r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+66),dy=e.clientY-(r.top+66);
+ var m=Math.min(42,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
+ knob.style.left=(39+Math.cos(a)*m)+'px';knob.style.top=(39+Math.sin(a)*m)+'px';
+ setHeld('ArrowUp',dy<-18);setHeld('ArrowDown',dy>18);setHeld('ArrowLeft',dx<-18);setHeld('ArrowRight',dx>18)}
+joy.addEventListener('pointerdown',function(e){joy.setPointerCapture(e.pointerId);joyMove(e)});
+joy.addEventListener('pointermove',function(e){if(e.buttons)joyMove(e)});
+['pointerup','pointercancel'].forEach(function(ev){joy.addEventListener(ev,function(){
+ knob.style.left='39px';knob.style.top='39px';
+ ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(function(k){setHeld(k,false)})})});
+// look: drag on canvas -> turn keys (works while joystick+fire held)
+var look=null;
+var cv=document.getElementById('canvas');
+cv.addEventListener('pointerdown',function(e){look=e.clientX;cv.focus()});
+cv.addEventListener('pointermove',function(e){if(look===null)return;var dx=e.clientX-look;
+ if(dx>14){tap('ArrowRight');look=e.clientX}if(dx<-14){tap('ArrowLeft');look=e.clientX}});
+['pointerup','pointercancel'].forEach(function(ev){cv.addEventListener(ev,function(){look=null})});
+document.getElementById('start').onclick=function(){
+ stats.sessions++;localStorage.setItem('doom_stats',JSON.stringify(stats));
+ document.getElementById('load').innerHTML='<h2>Загрузка DOOM…</h2><div id=prog></div>';
+ window.Module={canvas:cv,arguments:['-iwad','doom1.wad'],
+  locateFile:function(p){return 'doom/'+p},
+  print:function(t){console.log(t)},printErr:function(t){console.warn(t)},
+  setStatus:function(t){var p=document.getElementById('prog');if(p)p.textContent=t;
+   if(!t){var l=document.getElementById('load');if(l)l.style.display='none';cv.focus()}},
+  onRuntimeInitialized:function(){var l=document.getElementById('load');if(l)l.style.display='none';cv.focus()}};
+ var s=document.createElement('script');s.src='doom/doomgeneric.js';document.body.appendChild(s)};
+</script></body></html>

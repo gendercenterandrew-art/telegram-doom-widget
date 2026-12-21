@@ -153,3 +153,32 @@ sends the in-message HTML widget and, if Telegram has not enabled
 widgets for the bot yet, explains honestly what to configure.
 For the Mini App also register the URL in @BotFather `/newapp`
 (short name e.g. `hellmaze` → `t.me/doom_telegram_game_bot/hellmaze`).
+
+## Настоящий DOOM (не Hell Maze)
+
+Кнопка «Настоящий DOOM» открывает **doom.html**: настоящий движок Doom,
+скомпилированный в WebAssembly, с полноценным геймплеем (уровни, оружие,
+монстры, аптечки-сердечки, броня, ключи, боссы, звук, сохранения в браузере).
+
+Сравнение вариантов с GitHub:
+
+| Вариант | Что это | Итог |
+|---|---|---|
+| **doomgeneric** (ozkl) | Открытый движок Doom (GPL), Makefile.emscripten | ✅ выбран: собрался у нас, SDL2, звук, клавиатура/мышь/геймпад |
+| chocolate-doom / cloudflare doom-wasm | Chocolate Doom WASM + WebSockets мультиплеер | мультиплеер возможен, но сборка тяжелее; следующий шаг |
+| Dwasm (PrBoom+/PrBoomX) | Продвинутый порт, widescreen, >35 FPS | хорош, но крупнее и сложнее встраивать |
+| js-dos | DOS-эмулятор в браузере | тяжелее, лицензия DOS-версии сложнее |
+| doom.wasm (single module) | Минимальный порт | меньше функций |
+
+Данные игры: **Freedoom** Phase 1 (свободный IWAD, лицензия BSD,
+`doom/FREEDOOM-COPYING.txt`). Ассеты id Software не используются и не
+пиратируются. Свой легальный WAD можно подложить при сборке
+(`scripts/build_doom.sh`, файл `doom1.wad`).
+
+Сборка: `sh scripts/build_doom.sh` (Emscripten + Freedoom + doomgeneric).
+Бинарники `doom/*.wasm|data|js` в git не попадают (snapshot-push текстовый),
+на сервере они лежат рядом и отдаются `server.py`.
+
+Честно про мультиплеер: doomgeneric сетевой игры не имеет, поэтому
+настоящий Doom сейчас одиночный, а мультиплеер — Hell Maze (серверы №1/№2/
+приватные). Сетевой настоящий Doom — этап на chocolate-doom + WebSockets.

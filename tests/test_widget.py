@@ -31,7 +31,7 @@ class WidgetTests(unittest.TestCase):
 
     def test_minimal_controls_dpad_cross_and_keyboard(self):
         # D-pad cross (up / left-right / down), one fire button, gear menu
-        for name in ("widget.html", "index.html"):
+        for name in ("widget.html", "hellmaze.html"):
             html = (ROOT / name).read_text(encoding="utf-8")
             keys = re.findall(r"data-k=(\w)", html)
             self.assertEqual(keys, ["u", "l", "r", "d"], name)
@@ -45,7 +45,7 @@ class WidgetTests(unittest.TestCase):
             # keyboard: WASD/arrows, strafe, run, space fire
             self.assertIn("keydown", html, name)
             self.assertIn("keyup", html, name)
-        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        index = (ROOT / "hellmaze.html").read_text(encoding="utf-8")
         for code in ("KeyW", "ArrowUp", "KeyQ", "KeyE", "ShiftLeft", "Space"):
             self.assertIn(code, index)
         self.assertIn("tabindex=0", index)
@@ -54,7 +54,7 @@ class WidgetTests(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node not available")
-        for name in ("widget.html", "index.html"):
+        for name in ("widget.html", "hellmaze.html"):
             html = (ROOT / name).read_text(encoding="utf-8")
             scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
             self.assertTrue(scripts, name)
@@ -70,3 +70,15 @@ class WidgetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealDoomTests(unittest.TestCase):
+    def test_doom_page_loads_wasm_engine_and_freedoom(self):
+        html = (ROOT / "doom.html").read_text(encoding="utf-8")
+        self.assertIn("doom/doomgeneric.js", html)
+        self.assertIn("Freedoom", html)
+        self.assertIn("id=joy", html)          # mobile joystick
+        self.assertIn("ControlLeft", html)     # fire button
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn("doom.html", index)      # launcher menu
+        self.assertIn("hellmaze.html", index)

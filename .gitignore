@@ -6,3 +6,7 @@ __pycache__/
 run/
 *.log
 private_servers.json
+doom/*.wasm
+doom/*.data
+doom/doomgeneric.js
+.build-doom/

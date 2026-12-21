@@ -361,13 +361,29 @@ class Handler(BaseHTTPRequestHandler):
         self._send(204, b'')
 
     def do_GET(self):
-        if self.path in ('/', '/index.html'):
-            self._send(200, (ROOT / 'index.html').read_bytes(),
-                       'text/html; charset=utf-8')
-        elif self.path == '/server.html':
-            self._send(200, (ROOT / 'server.html').read_bytes(),
-                       'text/html; charset=utf-8')
-        elif self.path == '/api/status':
+        path = self.path.split('?')[0]
+        static = {
+            '/': ('index.html', 'text/html; charset=utf-8'),
+            '/index.html': ('index.html', 'text/html; charset=utf-8'),
+            '/hellmaze.html': ('hellmaze.html', 'text/html; charset=utf-8'),
+            '/doom.html': ('doom.html', 'text/html; charset=utf-8'),
+            '/server.html': ('server.html', 'text/html; charset=utf-8'),
+            '/doom/doomgeneric.js': ('doom/doomgeneric.js',
+                                     'text/javascript'),
+            '/doom/doomgeneric.wasm': ('doom/doomgeneric.wasm',
+                                       'application/wasm'),
+            '/doom/doomgeneric.data': ('doom/doomgeneric.data',
+                                       'application/octet-stream'),
+        }
+        if path in static:
+            name, ctype = static[path]
+            f = ROOT / name
+            if f.exists():
+                self._send(200, f.read_bytes(), ctype)
+            else:
+                self._send(404, {'error': 'not_built',
+                                 'hint': 'scripts/build_doom.sh'})
+        elif path == '/api/status':
             self._send(200, WORLD.status())
         else:
             self._send(404, {'error': 'not_found'})
