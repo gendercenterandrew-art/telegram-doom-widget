@@ -14,7 +14,12 @@ button:active{background:#a8324a}
 <div id=c>
 <button data-k=l>◀</button><button data-k=u>▲</button><button data-k=d>▼</button><button data-k=r>▶</button><button id=f>🔫 ОГОНЬ</button>
 </div>
-<div style="text-align:center;opacity:.75;font-size:12px;padding:5px">Держи кнопки движения · целься поворотом · не дай демонам подойти</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
+<button id=cm style="font-size:13px;padding:9px 0">🎮 Кнопки</button>
+<button id=ca style="font-size:13px;padding:9px 0">🔁 Автогонь</button>
+<button id=cs style="font-size:13px;padding:9px 0">🎚️ ×1.0</button>
+<button id=cl style="font-size:13px;padding:9px 0">↔️ Левша</button></div>
+<div style="text-align:center;opacity:.75;font-size:12px;padding:5px">Держи кнопки или свайпай по экрану · не дай демонам подойти</div>
 </div>
 <script>
 var c=document.getElementById('g'),x=c.getContext('2d'),W=384,H=240;
@@ -23,7 +28,7 @@ var M=[
 '1010101111100101','1010001000000001','1001101011110101','1000001000000101',
 '1110101010110101','1000100000100001','1000111110101111','1000000010000001',
 '1011111010111101','1000000010000101','1000000000000001','1111111111111111'];
-var P,E,K={},hp,am,wv,sc,cd,fl,dead,t0=0;
+var P,E,K={},hp,am,wv,sc,cd,fl,dead,t0=0,SENS=1,AF=0,FH=0;
 function wall(a,b){return a<0||b<0||a>15||b>15||M[b|0][a|0]!='0'}
 function free(a,b){return !wall(a-.22,b-.22)&&!wall(a+.22,b-.22)&&!wall(a-.22,b+.22)&&!wall(a+.22,b+.22)}
 function spawn(){E=[];for(var i=0;i<3+wv*2;i++){var a,b;do{a=1+Math.random()*14;b=1+Math.random()*14}while(!free(a,b)||Math.hypot(a-P.x,b-P.y)<5);
@@ -53,7 +58,7 @@ var d=side?vy-ty:vx-tx,hit=side?P.x+d*dx:P.y+d*dy;
 return{d:Math.max(d,.05),t:(M[my]&&M[my][mx])||'1',s:side,f:hit-(hit|0)}}
 var COL={1:['#8a4b3a','#5f3128'],2:['#7a5c2e','#54401f'],3:['#5d4a7a','#403356'],4:['#38655a','#27473f']};
 function draw(t){var dt=Math.min(.05,(t-t0)/1000||0);t0=t;
-if(!dead){if(K.l)P.a-=2.4*dt;if(K.r)P.a+=2.4*dt;
+if(!dead){if(K.l)P.a-=2.4*SENS*dt;if(K.r)P.a+=2.4*SENS*dt;
 var mv=(K.u?1:0)-(K.d?1:0),sp=3.1*dt,nx=P.x+Math.cos(P.a)*mv*sp,ny=P.y+Math.sin(P.a)*mv*sp;
 if(free(nx,P.y))P.x=nx;if(free(P.x,ny))P.y=ny;cd-=dt;fl-=dt;
 E.forEach(function(e){var d=Math.hypot(P.x-e.x,P.y-e.y);e.at-=dt;
@@ -102,6 +107,31 @@ if(dead){x.fillStyle='rgba(80,0,0,.72)';x.fillRect(0,0,W,H);x.fillStyle='#fff';x
 x.font='bold 34px system-ui';x.fillText('ТЫ ПОГИБ',192,108);x.font='16px system-ui';
 x.fillText('Счёт '+sc+' · волна '+wv,192,136);x.fillText('Нажми ОГОНЬ — ещё раз',192,162)}
 requestAnimationFrame(draw)}
+
+// control options: buttons/swipe, autofire, sensitivity, left-handed
+var modes=['🎮 Кнопки','👆 Свайп'],mi=0,lefty=0;
+try{var sv=JSON.parse(localStorage.getItem('hm')||'{}');mi=sv.m||0;AF=sv.a||0;SENS=sv.s||1;lefty=sv.l||0}catch(e){}
+function save(){try{localStorage.setItem('hm',JSON.stringify({m:mi,a:AF,s:SENS,l:lefty}))}catch(e){}}
+function apply(){document.getElementById('c').style.display=mi?'none':'grid';
+ document.getElementById('c').style.direction=lefty?'rtl':'ltr';
+ document.getElementById('cm').textContent=modes[mi];
+ document.getElementById('ca').textContent=(AF?'✅':'🔁')+' Автогонь';
+ document.getElementById('cs').textContent='🎚️ ×'+SENS.toFixed(1);
+ document.getElementById('cl').textContent=(lefty?'✅':'↔️')+' Левша';save()}
+document.getElementById('cm').onclick=function(){mi=1-mi;apply()};
+document.getElementById('ca').onclick=function(){AF=1-AF;apply()};
+document.getElementById('cl').onclick=function(){lefty=1-lefty;apply()};
+document.getElementById('cs').onclick=function(){SENS=SENS>=2?.5:SENS+.5;apply()};
+apply();
+var fb=document.getElementById('f');
+fb.addEventListener('pointerdown',function(){FH=1});
+['pointerup','pointerleave','pointercancel'].forEach(function(e){fb.addEventListener(e,function(){FH=0})});
+setInterval(function(){if(FH&&AF)shoot()},120);
+var drag=null;
+c.addEventListener('pointerdown',function(e){drag=e.clientX});
+c.addEventListener('pointermove',function(e){if(drag!==null&&mi){P.a+=(e.clientX-drag)*.006*SENS;drag=e.clientX}});
+c.addEventListener('pointerup',function(e){if(drag!==null&&mi&&Math.abs(e.clientX-drag)<4)shoot();drag=null});
+c.addEventListener('pointercancel',function(){drag=null});
 requestAnimationFrame(draw);
 try{TelegramWidget.ready()}catch(e){}
 </script>

@@ -1,0 +1,36 @@
+<!doctype html><html lang=ru><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Hell Maze — главный сервер</title>
+<style>body{margin:0;background:#160b12;color:#fff;font-family:system-ui,sans-serif}
+#w{max-width:640px;margin:auto;padding:20px}h1{color:#fbbf24}
+.card{background:#ffffff14;border-radius:14px;padding:16px;margin:12px 0}
+a{color:#fbbf24}code{background:#0008;padding:2px 6px;border-radius:6px}</style>
+</head><body><div id=w>
+<h1>🔥 Hell Maze — главный сервер</h1>
+<p>Один публичный сервер для всех: заходишь — и сразу в общем мире
+с другими игроками. Видите друг друга, стреляете, чат, счёт, респавн.
+Код комнаты не нужен; приватная комната по коду — опция внутри игры.</p>
+<div class=card id=status>Загружаю статус сервера…</div>
+<div class=card><b>Как подключиться</b>
+<ol><li>Открой <a href="/index.html">игру (Mini App)</a>.</li>
+<li>Введи имя и нажми <b>🌐 Играть со всеми</b>.</li>
+<li>Для приватной игры с друзьями введи любой код комнаты —
+все с тем же кодом попадут в отдельный мир.</li></ol>
+<p>Управление на выбор: кнопки, джойстик, свайп, WASD+мышь,
+автогонь, чувствительность, раскладка для левши.</p></div>
+<div class=card><b>Для публикации</b>
+<p>Сервер: <code>python3 server.py --port 8766</code> (чистый Python,
+без зависимостей). Автозапуск и перезапуск — systemd unit
+<code>deploy/hellmaze.service</code>. Статус для внешних сайтов:
+<code>GET /api/status</code> (онлайн, комнаты, аптайм, карта).
+Для Telegram Mini App нужен публичный HTTPS-адрес этого сервера
+(домен + reverse proxy), затем @BotFather → /newapp с этим URL.</p></div>
+</div><script>
+function upd(){fetch('/api/status').then(function(r){return r.json()}).then(function(s){
+document.getElementById('status').innerHTML='<b>🟢 Сервер работает</b><br>Онлайн: <b>'+
+s.online+'</b> · комнаты: '+Object.keys(s.rooms).map(function(r){
+return r+' ('+s.rooms[r]+')'}).join(', ')+'<br>Карта: '+s.map+
+' · аптайм: '+Math.floor(s.uptime_sec/60)+' мин'}).catch(function(){
+document.getElementById('status').textContent='🔴 Сервер недоступен'})}
+upd();setInterval(upd,5000);
+</script></body></html>

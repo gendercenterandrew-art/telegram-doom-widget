@@ -74,3 +74,32 @@ canvas/game loop presence, and JS syntax when Node is available.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## 🌐 Main multiplayer server — `server.py`
+
+One always-on public server, not room codes: everyone who presses
+**🌐 Играть со всеми** lands in the same shared world (`main`), sees
+other players as sprites with names/health, chats, shoots (server is
+authoritative for hits/health/score), dies and respawns. A private
+room code is still available as an option inside the game.
+
+```bash
+python3 server.py --port 8766
+# game:        http://127.0.0.1:8766/index.html
+# server info: http://127.0.0.1:8766/server.html  (online, map, how to join)
+# status API:  GET /api/status  (online, rooms, uptime — for publishing)
+```
+
+Pure Python stdlib, no dependencies; clients poll `/api/update`.
+Always-on deployment: `deploy/hellmaze.service` (systemd,
+`Restart=always`) — copy the repo to `/opt/telegram-doom`, create the
+`hellmaze` user, `systemctl enable --now hellmaze`. For a public
+Telegram Mini App put it behind HTTPS (domain + reverse proxy) and
+register that URL in @BotFather `/newapp`. The HTML widget has no
+network access, so multiplayer lives in the Mini App version.
+
+## ⚙️ Control options
+
+Buttons / joystick / swipe-to-turn, autofire, sensitivity slider,
+left-handed layout, WASD+arrows+mouse in the Mini App. Settings are
+saved (`localStorage`) in both the widget and the Mini App.

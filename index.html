@@ -18,6 +18,24 @@ button:active{background:#a8324a}
 <div id=c>
 <button data-k=l>◀</button><button data-k=u>▲</button><button data-k=d>▼</button><button data-k=r>▶</button><button id=f>🔫 ОГОНЬ</button>
 </div>
+<div id=joy style="display:none;position:relative;height:120px;margin-top:6px"><div id=joybase style="position:absolute;left:18px;bottom:8px;width:104px;height:104px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55"><div id=joystick style="position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:#a8324a"></div></div><button id=f2 style="position:absolute;right:18px;bottom:22px;width:92px;height:92px;border-radius:50%">🔫</button></div>
+<div style="background:#0006;border-radius:12px;padding:8px;margin-top:8px;font-size:14px">
+<b>⚙️ Управление</b>
+<select id=ctl><option value=buttons>Кнопки</option><option value=joystick>Джойстик</option><option value=swipe>Свайп по экрану</option></select>
+<label><input type=checkbox id=autofire> Автогонь</label>
+<label><input type=checkbox id=lefty> Левша</label>
+<br>Чувствительность <input type=range id=sens min=0.4 max=2.2 step=0.1 style="width:45%">
+</div>
+<div style="background:#0006;border-radius:12px;padding:8px;margin-top:8px;font-size:14px">
+<b>🌐 Главный сервер</b> <span id=mpstatus>офлайн — одиночная игра</span><br>
+<input id=mpname placeholder="Твоё имя" maxlength=24 style="width:38%;padding:8px;border-radius:8px;border:0">
+<input id=mproom placeholder="Код комнаты (необязательно)" maxlength=32 style="width:38%;padding:8px;border-radius:8px;border:0">
+<button id=mpjoin style="font-size:15px;padding:8px 12px">🌐 Играть со всеми</button>
+<div id=mponline style="margin-top:6px"></div>
+<div id=mpchat style="max-height:110px;overflow:auto;margin-top:6px;text-align:left"></div>
+<input id=mptext placeholder="Сообщение в чат…" maxlength=200 style="width:72%;padding:8px;border-radius:8px;border:0">
+<button id=mpsend style="font-size:15px;padding:8px 12px">➤</button>
+</div>
 <div style="text-align:center;opacity:.75;font-size:12px;padding:5px">WASD/стрелки — движение · мышь/драг — поворот · клик/пробел — огонь · на телефоне кнопки и свайп по экрану</div>
 </div>
 <script>
@@ -27,7 +45,7 @@ var M=[
 '1010101111100101','1010001000000001','1001101011110101','1000001000000101',
 '1110101010110101','1000100000100001','1000111110101111','1000000010000001',
 '1011111010111101','1000000010000101','1000000000000001','1111111111111111'];
-var P,E,K={},hp,am,wv,sc,cd,fl,dead,t0=0;
+var P,E,K={},hp,am,wv,sc,cd,fl,dead,t0=0,SENS=1,REMOTE=[],MP=null;
 function wall(a,b){return a<0||b<0||a>15||b>15||M[b|0][a|0]!='0'}
 function free(a,b){return !wall(a-.22,b-.22)&&!wall(a+.22,b-.22)&&!wall(a-.22,b+.22)&&!wall(a+.22,b+.22)}
 function spawn(){E=[];for(var i=0;i<3+wv*2;i++){var a,b;do{a=1+Math.random()*14;b=1+Math.random()*14}while(!free(a,b)||Math.hypot(a-P.x,b-P.y)<5);
@@ -57,7 +75,7 @@ var d=side?vy-ty:vx-tx,hit=side?P.x+d*dx:P.y+d*dy;
 return{d:Math.max(d,.05),t:(M[my]&&M[my][mx])||'1',s:side,f:hit-(hit|0)}}
 var COL={1:['#8a4b3a','#5f3128'],2:['#7a5c2e','#54401f'],3:['#5d4a7a','#403356'],4:['#38655a','#27473f']};
 function draw(t){var dt=Math.min(.05,(t-t0)/1000||0);t0=t;
-if(!dead){if(K.l)P.a-=2.4*dt;if(K.r)P.a+=2.4*dt;
+if(!dead){if(K.l)P.a-=2.4*SENS*dt;if(K.r)P.a+=2.4*SENS*dt;
 var mv=(K.u?1:0)-(K.d?1:0),sp=3.1*dt,nx=P.x+Math.cos(P.a)*mv*sp,ny=P.y+Math.sin(P.a)*mv*sp;
 if(free(nx,P.y))P.x=nx;if(free(P.x,ny))P.y=ny;cd-=dt;fl-=dt;
 E.forEach(function(e){var d=Math.hypot(P.x-e.x,P.y-e.y);e.at-=dt;
@@ -123,11 +141,99 @@ if(k=='a'||k=='arrowleft')K.l=0;if(k=='d'||k=='arrowright')K.r=0;
 if(k=='w'||k=='arrowup')K.u=0;if(k=='s'||k=='arrowdown')K.d=0});
 var drag=null;
 c.addEventListener('pointerdown',function(e){drag=e.clientX});
-c.addEventListener('pointermove',function(e){if(drag!==null){P.a+=(e.clientX-drag)*.006;drag=e.clientX}});
+c.addEventListener('pointermove',function(e){if(drag!==null){P.a+=(e.clientX-drag)*.006*SENS;drag=e.clientX}});
 c.addEventListener('pointerup',function(e){if(drag!==null&&Math.abs(e.clientX-drag)<4)shoot();drag=null});
 c.addEventListener('pointercancel',function(){drag=null});
 try{var tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();
 if(tg.requestFullscreen)tg.requestFullscreen()}}catch(e){}
+
+
+// --- control options (saved) ---
+var SET={ctl:'buttons',autofire:false,lefty:false,sens:1};
+try{Object.assign(SET,JSON.parse(localStorage.getItem('hellmaze_settings')||'{}'))}catch(e){}
+function applySet(){SENS=SET.sens;
+ document.getElementById('c').style.display=SET.ctl=='buttons'?'grid':'none';
+ document.getElementById('joy').style.display=SET.ctl=='joystick'?'block':'none';
+ document.getElementById('c').style.direction=SET.lefty?'rtl':'ltr';
+ document.getElementById('joybase').style.left=SET.lefty?'auto':'18px';
+ document.getElementById('joybase').style.right=SET.lefty?'18px':'auto';
+ document.getElementById('f2').style.right=SET.lefty?'auto':'18px';
+ document.getElementById('f2').style.left=SET.lefty?'18px':'auto';
+ try{localStorage.setItem('hellmaze_settings',JSON.stringify(SET))}catch(e){}}
+['ctl','autofire','lefty','sens'].forEach(function(id){var el=document.getElementById(id);
+ el.value=SET[id];el.checked=!!SET[id];
+ el.addEventListener('change',function(){SET[id]=el.type=='checkbox'?el.checked:(id=='sens'?+el.value:el.value);applySet()})});
+applySet();
+var fireHeld=false;
+['f','f2'].forEach(function(id){var b=document.getElementById(id);
+ b.addEventListener('pointerdown',function(e){e.preventDefault();fireHeld=true;shoot()});
+ ['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){fireHeld=false})})});
+setInterval(function(){if(fireHeld&&SET.autofire)shoot()},120);
+// joystick: up/down = move, left/right = turn
+var joyOn=false,joyC=null;
+var jb=document.getElementById('joybase'),js=document.getElementById('joystick');
+jb.addEventListener('pointerdown',function(e){joyOn=true;joyC=jb.getBoundingClientRect();jb.setPointerCapture(e.pointerId);joyMove(e)});
+jb.addEventListener('pointermove',function(e){if(joyOn)joyMove(e)});
+function joyEnd(){joyOn=false;K.u=K.d=K.l=K.r=0;js.style.left='32px';js.style.top='32px'}
+jb.addEventListener('pointerup',joyEnd);jb.addEventListener('pointercancel',joyEnd);
+function joyMove(e){var dx=e.clientX-(joyC.left+52),dy=e.clientY-(joyC.top+52);
+ var m=Math.min(36,Math.hypot(dx,dy)),ang=Math.atan2(dy,dx);
+ js.style.left=(32+Math.cos(ang)*m)+'px';js.style.top=(32+Math.sin(ang)*m)+'px';
+ K.u=dy<-14?1:0;K.d=dy>14?1:0;K.l=dx<-14?1:0;K.r=dx>14?1:0}
+// --- multiplayer: main public server (room "main"), private code optional ---
+var mpShoot=false,mpTimer=null;
+function mpApi(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()})}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function mpRender(st){REMOTE=st.players.filter(function(p){return p.id!=MP.id});
+ document.getElementById('mpstatus').textContent='онлайн: '+st.online+' · '+(st.room=='main'?'общий мир':'комната '+st.room);
+ document.getElementById('mponline').innerHTML=st.players.map(function(p){
+  return (p.dead?'💀 ':'🟢 ')+esc(p.name)+' ❤️'+p.hp+' ⭐'+p.score}).join(' · ');
+ document.getElementById('mpchat').innerHTML=st.chat.map(function(m){
+  return '<div><b>'+esc(m.name)+':</b> '+esc(m.text)+'</div>'}).join('')+
+  st.events.map(function(e){return '<div style="opacity:.7">'+esc(e)+'</div>'}).join('');
+ var ch=document.getElementById('mpchat');ch.scrollTop=ch.scrollHeight;
+ if(st.my_hp!==undefined&&!st.my_dead)hp=st.my_hp;
+ if(st.my_dead){document.getElementById('mpstatus').textContent='💀 респавн через '+st.respawn_in+' c'}}
+function mpPoll(){if(!MP)return;
+ mpApi('/api/update',{id:MP.id,room:MP.room,x:P.x,y:P.y,a:P.a,shoot:mpShoot})
+ .then(function(st){mpShoot=false;if(st.error){mpStop();return}mpRender(st)})
+ .catch(function(){document.getElementById('mpstatus').textContent='сервер недоступен'})}
+function mpStop(){MP=null;REMOTE=[];clearInterval(mpTimer);
+ document.getElementById('mpstatus').textContent='офлайн — одиночная игра';
+ document.getElementById('mpjoin').textContent='🌐 Играть со всеми'}
+document.getElementById('mpjoin').addEventListener('click',function(){
+ if(MP){mpApi('/api/leave',{id:MP.id,room:MP.room}).catch(function(){});mpStop();return}
+ var name=document.getElementById('mpname').value||'Игрок';
+ var room=document.getElementById('mproom').value.trim()||'main';
+ mpApi('/api/join',{name:name,room:room}).then(function(r){
+  MP={id:r.id,room:r.room};P.x=r.x;P.y=r.y;dead=0;hp=100;
+  document.getElementById('mpjoin').textContent='🚪 Выйти';
+  mpRender(r.state);mpTimer=setInterval(mpPoll,150);mpPoll()})
+ .catch(function(){document.getElementById('mpstatus').textContent='сервер недоступен — запусти server.py'})});
+document.getElementById('mpsend').addEventListener('click',function(){
+ var t=document.getElementById('mptext').value.trim();if(!MP||!t)return;
+ document.getElementById('mptext').value='';
+ mpApi('/api/chat',{id:MP.id,room:MP.room,text:t}).then(mpRender).catch(function(){})});
+document.getElementById('mptext').addEventListener('keydown',function(e){
+ if(e.key=='Enter')document.getElementById('mpsend').click();e.stopPropagation()});
+var _shoot2=shoot;shoot=function(){if(MP)mpShoot=true;_shoot2()};
+// remote players as sprites with names (drawn over the frame)
+(function drawRemote(){requestAnimationFrame(drawRemote);if(!REMOTE.length)return;
+ REMOTE.forEach(function(e){if(e.dead)return;
+  var dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy),da=Math.atan2(dy,dx)-P.a;
+  while(da>3.14)da-=6.28;while(da<-3.14)da+=6.28;
+  if(Math.abs(da)>1||d<.3||!los(e))return;
+  var sx=W/2+Math.tan(da)/Math.tan(.55)*W/2,s=Math.min(220,165/d),y=120+s/2;
+  x.fillStyle='rgba(0,0,0,.4)';x.beginPath();x.ellipse(sx,y,s*.3,s*.07,0,0,7);x.fill();
+  x.fillStyle='#1d4ed8';x.beginPath();x.ellipse(sx,y-s*.4,s*.26,s*.4,0,0,7);x.fill();
+  x.fillStyle='#f2c79b';x.beginPath();x.arc(sx,y-s*.82,s*.2,0,7);x.fill();
+  x.fillStyle='#111';x.fillRect(sx-s*.42,y-s*.62,s*.84,s*.1);
+  x.fillStyle='#fff';x.font='bold '+Math.max(9,s*.11)+'px system-ui';x.textAlign='center';
+  x.fillText(e.name,sx,y-s*1.12);
+  x.fillStyle='#111';x.fillRect(sx-s*.3,y-s*1.08,s*.6,4);
+  x.fillStyle='#4ade80';x.fillRect(sx-s*.3,y-s*1.08,s*.6*Math.max(0,e.hp)/100,4)})})();
+addEventListener('beforeunload',function(){if(MP)navigator.sendBeacon&&
+ navigator.sendBeacon('/api/leave',JSON.stringify({id:MP.id,room:MP.room}))});
 
 requestAnimationFrame(draw);
 </script>

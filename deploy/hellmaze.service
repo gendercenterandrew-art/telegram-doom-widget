@@ -1,0 +1,16 @@
+[Unit]
+Description=Hell Maze main multiplayer server (always-on public world)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/telegram-doom
+ExecStart=/usr/bin/python3 /opt/telegram-doom/server.py --host 0.0.0.0 --port 8766
+Restart=always
+RestartSec=3
+User=hellmaze
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
