@@ -76,13 +76,34 @@ canvas/game loop presence, and JS syntax when Node is available.
 
 MIT — see [LICENSE](LICENSE).
 
-## 🌐 Main multiplayer server — `server.py`
+## 🌐 Servers — `server.py`
 
-One always-on public server, not room codes: everyone who presses
-**🌐 Играть со всеми** lands in the same shared world (`main`), sees
-other players as sprites with names/health, chats, shoots (server is
-authoritative for hits/health/score), dies and respawns. A private
-room code is still available as an option inside the game.
+Three kinds of servers in one always-on process:
+
+1. **🌐 Сервер №1 — Играть со всеми** (`main`): public combat world,
+   no code. See each other, chat, shoot (server authoritative for
+   hits/health/score), die and respawn.
+2. **🕊 Сервер №2 — мирный** (`peace`): lobby/social world, walk and
+   chat, **no damage at all** — shooting is disabled server-side.
+3. **🔐 Private servers**: an owner creates one (in the bot or in
+   game), gets an invite code `HM-XXXXXX`, shares it; friends join
+   by sending the code to the bot, `/join HM-XXXXXX`, in game
+   (⚙️ Меню), or via deep link `?start=priv_XXXXXX` /
+   `?startapp=priv_XXXXXX`. The registry persists in
+   `private_servers.json`, so the server survives restarts until the
+   owner closes it (owner can also switch combat ⇄ peace).
+
+🎙 **Voice chat**: set `VOICE_CHAT_URL` to your Telegram group /
+conference link — bot and game show a voice-chat button. Honest
+limit: Bot API cannot join voice chats or mute participants; each
+person controls their mic and per-person mute in Telegram itself.
+In game there is per-player chat mute (local), mute-all, and a
+🎧 listen-only mode (chat read-only).
+
+🏠 **Your own bot + server in one launch** — see
+[SELF_HOST.md](SELF_HOST.md): `python3 start.py`, Docker Compose,
+or systemd units in `deploy/`. A friend starts it once and it stays
+up; friends open the friend's bot and enter the private code.
 
 ```bash
 python3 server.py --port 8766

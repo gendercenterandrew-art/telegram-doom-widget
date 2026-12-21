@@ -1,0 +1,17 @@
+[Unit]
+Description=Hell Maze Telegram bot (your own bot for your server)
+After=network.target hellmaze.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/telegram-doom
+EnvironmentFile=/opt/telegram-doom/.env
+ExecStart=/usr/bin/python3 /opt/telegram-doom/bot.py
+Restart=always
+RestartSec=3
+User=hellmaze
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

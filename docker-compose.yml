@@ -1,0 +1,14 @@
+services:
+  hellmaze:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8766"
+      PRIVATE_SERVERS_FILE: /data/private_servers.json
+    ports:
+      - "8766:8766"
+    volumes:
+      - hellmaze-data:/data
+volumes:
+  hellmaze-data:

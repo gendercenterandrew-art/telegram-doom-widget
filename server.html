@@ -1,21 +1,25 @@
 <!doctype html><html lang=ru><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
-<title>Hell Maze — главный сервер</title>
+<title>Hell Maze — серверы</title>
 <style>body{margin:0;background:#160b12;color:#fff;font-family:system-ui,sans-serif}
 #w{max-width:640px;margin:auto;padding:20px}h1{color:#fbbf24}
 .card{background:#ffffff14;border-radius:14px;padding:16px;margin:12px 0}
 a{color:#fbbf24}code{background:#0008;padding:2px 6px;border-radius:6px}</style>
 </head><body><div id=w>
-<h1>🔥 Hell Maze — главный сервер</h1>
-<p>Один публичный сервер для всех: заходишь — и сразу в общем мире
-с другими игроками. Видите друг друга, стреляете, чат, счёт, респавн.
-Код комнаты не нужен; приватная комната по коду — опция внутри игры.</p>
+<h1>🔥 Hell Maze — серверы</h1>
+<p>🌐 <b>Сервер №1 — Играть со всеми</b>: общий боевой мир без кода.<br>
+🕊 <b>Сервер №2 — мирный</b>: общение и прогулки, без стрельбы и урона.<br>
+🔐 <b>Приватные серверы</b>: владелец создаёт свой и делится кодом
+<code>HM-XXXXXX</code> — друзья подключаются по коду к нему.</p>
 <div class=card id=status>Загружаю статус сервера…</div>
 <div class=card><b>Как подключиться</b>
 <ol><li>Открой <a href="/index.html">игру (Mini App)</a>.</li>
-<li>Введи имя и нажми <b>🌐 Играть со всеми</b>.</li>
-<li>Для приватной игры с друзьями введи любой код комнаты —
-все с тем же кодом попадут в отдельный мир.</li></ol>
+<li>Введи имя и нажми <b>🌐 №1 Играть со всеми</b> или <b>🕊 №2 Мирный</b>.</li>
+<li>К другу: введи его код <code>HM-XXXXXX</code> и нажми
+<b>🔐 К другу по коду</b>, или создай свой кнопкой <b>➕ Свой сервер</b>.</li>
+<li>🎙 Голосовой чат — конференция Telegram-группы сервера
+(ссылку задаёт владелец); в игре есть mute по игрокам и режим
+«только слушать».</li></ol>
 <p>Управление: крест движения, одна кнопка огня, свайп — поворот,
 клавиатура WASD/QE/Shift/пробел. Настройки — за кнопкой ⚙️ Меню.</p></div>
 <div class=card><b>Для публикации</b>
@@ -29,7 +33,9 @@ a{color:#fbbf24}code{background:#0008;padding:2px 6px;border-radius:6px}</style>
 function upd(){fetch('/api/status').then(function(r){return r.json()}).then(function(s){
 document.getElementById('status').innerHTML='<b>🟢 Сервер работает</b><br>Онлайн: <b>'+
 s.online+'</b> · комнаты: '+Object.keys(s.rooms).map(function(r){
-return r+' ('+s.rooms[r]+')'}).join(', ')+'<br>Карта: '+s.map+
+return r+' ('+s.rooms[r]+')'}).join(', ')+'<br>'+
+(s.servers||[]).map(function(v){return v.title+' — онлайн '+v.online}).join('<br>')+
+'<br>Карта: '+s.map+
 ' · аптайм: '+Math.floor(s.uptime_sec/60)+' мин'}).catch(function(){
 document.getElementById('status').textContent='🔴 Сервер недоступен'})}
 upd();setInterval(upd,5000);

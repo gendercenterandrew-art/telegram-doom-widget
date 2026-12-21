@@ -11,6 +11,7 @@ Env (.env next to this file, see .env.example):
                       requests carry a raw hsurr: surrogate)
   GAME_URL    public HTTPS URL of index.html (Mini App), optional
   SERVER_URL  base URL of server.py for status, default http://127.0.0.1:8766
+  VOICE_CHAT_URL  Telegram group/conference link for voice chat, optional
 Run: python3 bot.py     Setup once: python3 setup_bot.py
 """
 import http.client
@@ -29,9 +30,11 @@ USERNAME_CANDIDATES = ("doom_telegram_game_bot", "doomtelegramgame_bot")
 WELCOME = (
     "🔥 <b>doom_Telegram_game</b> — Hell Maze\n\n"
     "Ретро-шутер в духе 90-х прямо в Telegram: лабиринт, демоны, "
-    "оружие, миникарта. На главном сервере играешь вместе с другими "
-    "игроками — видите друг друга, чат, счёт.\n\n"
-    "Жми «Играть» 👇"
+    "оружие, миникарта.\n\n"
+    "🌐 <b>Сервер №1</b> — играть со всеми, стрельба и счёт.\n"
+    "🕊 <b>Сервер №2</b> — мирный: общение и прогулки, без урона.\n"
+    "🔐 <b>Приватный сервер</b> — свой, по коду для друзей.\n\n"
+    "Жми «Играть со всеми» 👇"
 )
 CONTROLS = (
     "⚙️ <b>Управление</b> — минимум кнопок\n\n"
@@ -125,25 +128,72 @@ def api_from_env():
                os.environ.get("TELEGRAM_CONNECTOR", ""))
 
 
-def play_button(game_url="", label="🔥 Играть"):
-    return ({"text": label, "web_app": {"url": game_url}}
-            if game_url.startswith("https://")
-            else {"text": label, "callback_data": "play"})
+def room_url(game_url, room="", owner_token=""):
+    if not game_url.startswith("https://"):
+        return ""
+    sep = "&" if "?" in game_url else "?"
+    url = game_url + sep + "room=" + room if room else game_url
+    if owner_token:
+        url += "&owner=" + owner_token
+    return url
 
 
-def start_keyboard(game_url=""):
+def play_button(game_url="", label="🔥 Играть", room="", owner_token=""):
+    url = room_url(game_url, room, owner_token)
+    return ({"text": label, "web_app": {"url": url}}
+            if url else {"text": label, "callback_data": "play"})
+
+
+def voice_button(voice_url=""):
+    return ({"text": "🎙 Голосовой чат сервера", "url": voice_url}
+            if voice_url.startswith("https://t.me/") else None)
+
+
+def start_keyboard(game_url="", voice_url=""):
     return {"inline_keyboard": [
-        [play_button(game_url)],
-        [{"text": "🌐 Главный сервер", "callback_data": "server"},
+        [play_button(game_url, "🌐 Играть со всеми", "main")],
+        [play_button(game_url, "🕊 Сервер №2 — мирный", "peace"),
+         {"text": "🔐 Приватный сервер", "callback_data": "private"}],
+        [{"text": "🌐 Серверы и онлайн", "callback_data": "server"},
          {"text": "⚙️ Управление", "callback_data": "controls"}],
+        *([[voice_button(voice_url)]] if voice_button(voice_url) else []),
         [{"text": "ℹ️ Об игре", "callback_data": "about"}],
     ]}
+
+
+PRIVATE_TEXT = (
+    "🔐 <b>Приватный сервер</b>\n\n"
+    "Создай свой сервер — получишь код приглашения. Друзья вводят код "
+    "здесь или в игре и попадают только к тебе. Сервер живёт, пока ты "
+    "его не закроешь, и переживает перезапуск.\n\n"
+    "Есть код друга? Отправь его сообщением, например <code>HM-ABC123</code>, "
+    "или команда <code>/join HM-ABC123</code>."
+)
+
+
+def private_keyboard(game_url=""):
+    return {"inline_keyboard": [
+        [{"text": "➕ Создать свой сервер", "callback_data": "private_create"}],
+        [{"text": "🕊 Создать мирный сервер", "callback_data": "private_create_peace"}],
+        [{"text": "🏠 Меню", "callback_data": "menu"}],
+    ]}
+
+
+def create_private(server_url, owner, mode="combat", opener=urllib.request.urlopen):
+    req = urllib.request.Request(
+        server_url.rstrip("/") + "/api/private/create",
+        data=json.dumps({"owner": owner, "mode": mode}).encode(),
+        headers={"Content-Type": "application/json"})
+    with opener(req, timeout=5) as r:
+        return json.loads(r.read())
 
 
 def server_keyboard(game_url=""):
     """Own screen: refresh status or jump straight into the game."""
     return {"inline_keyboard": [
-        [play_button(game_url, "🌐 Играть со всеми")],
+        [play_button(game_url, "🌐 Играть со всеми", "main")],
+        [play_button(game_url, "🕊 Сервер №2 — мирный", "peace"),
+         {"text": "🔐 Приватный сервер", "callback_data": "private"}],
         [{"text": "🔄 Обновить статус", "callback_data": "server"},
          {"text": "🏠 Меню", "callback_data": "menu"}],
     ]}
@@ -173,16 +223,20 @@ def status_text(server_url, fetch=fetch_status):
     try:
         s = fetch(server_url)
     except Exception:
-        return ("🌐 <b>Главный сервер</b>\n\nСервер сейчас недоступен. "
+        return ("🌐 <b>Серверы Hell Maze</b>\n\nСервер сейчас недоступен. "
                 "Попробуй чуть позже или играй в одиночную версию "
                 "кнопкой «Играть».")
     up = int(s.get("uptime_sec", 0))
     rooms = s.get("rooms") or {}
-    lines = ["🌐 <b>Главный сервер Hell Maze</b> — работает всегда", "",
-             f"👥 Онлайн: <b>{s.get('online', 0)}</b>",
+    import html as _h
+    lines = ["🌐 <b>Серверы Hell Maze</b> — работают всегда", "",
+             f"👥 Онлайн всего: <b>{s.get('online', 0)}</b>",
              f"🗺 Карта: {s.get('map', 'Hell Maze')}",
-             f"⏱ Аптайм: {up // 3600} ч {(up % 3600) // 60} мин"]
-    if rooms:
+             f"⏱ Аптайм: {up // 3600} ч {(up % 3600) // 60} мин", ""]
+    for srv in s.get("servers") or []:
+        lines.append(f"{_h.escape(str(srv.get('title', srv.get('id'))))} — "
+                     f"онлайн {srv.get('online', 0)}")
+    if not s.get("servers") and rooms:
         lines.append("Комнаты: " + ", ".join(
             f"{r} — {n}" for r, n in sorted(rooms.items())))
     players = s.get("players") or {}
@@ -191,7 +245,7 @@ def status_text(server_url, fetch=fetch_status):
         import html as _html
         lines.append("🎮 Сейчас играют: " + ", ".join(
             _html.escape(str(n)) for n in names[:20]))
-    lines += ["", "Заход без кода: «Играть» → «🌐 Играть со всеми»."]
+    lines += ["", "№1 и №2 — без кода. 🔐 Приватный — по коду друга."]
     return "\n".join(lines)
 
 
@@ -209,7 +263,7 @@ def send_widget(api, chat_id):
     return res
 
 
-def handle_update(update, api, game_url="", server_url="http://127.0.0.1:8766"):
+def handle_update(update, api, game_url="", server_url="http://127.0.0.1:8766", voice_url=""):
     msg = update.get("message") or {}
     cb = update.get("callback_query") or {}
     if cb:
@@ -219,11 +273,44 @@ def handle_update(update, api, game_url="", server_url="http://127.0.0.1:8766"):
         data = cb.get("data", "")
         if data == "play":
             return send_widget(api, chat_id)
+        if data in ("private_create", "private_create_peace"):
+            mode = "peace" if data.endswith("_peace") else "combat"
+            owner = ((cb.get("from") or {}).get("first_name")
+                     or (cb.get("from") or {}).get("username") or "Игрок")
+            try:
+                created = create_private(server_url, owner, mode)
+            except Exception:
+                created = {}
+            if not created.get("code"):
+                text = "🔐 Не удалось создать сервер. Попробуй чуть позже."
+                kb = private_keyboard(game_url)
+            else:
+                code = created["invite_code"]
+                kind = "🕊 мирный" if mode == "peace" else "🔥 боевой"
+                text = (f"🔐 <b>Твой приватный сервер готов</b> ({kind})\n\n"
+                        f"Код приглашения: <code>{code}</code>\n\n"
+                        "Поделись кодом с друзьями: они отправят его этому "
+                        "боту или введут в игре (⚙️ Меню → Приватный сервер). "
+                        "Ты владелец: в игре за кнопкой ⚙️ Меню можно "
+                        "закрыть сервер или сменить режим.")
+                kb = {"inline_keyboard": [
+                    [play_button(game_url, "🔐 Играть на своём сервере",
+                                 created["code"], created["owner_token"])],
+                    [{"text": "🏠 Меню", "callback_data": "menu"}]]}
+            if message_id:
+                res = api.call("editMessageText", chat_id=chat_id,
+                               message_id=message_id, text=text,
+                               parse_mode="HTML", reply_markup=kb)
+                if res.get("ok"):
+                    return res
+            return api.call("sendMessage", chat_id=chat_id, text=text,
+                            parse_mode="HTML", reply_markup=kb)
         screens = {
             "server": (status_text(server_url), server_keyboard(game_url)),
+            "private": (PRIVATE_TEXT, private_keyboard(game_url)),
             "controls": (CONTROLS, controls_keyboard(game_url)),
             "about": (ABOUT, back_keyboard(game_url)),
-            "menu": (WELCOME, start_keyboard(game_url)),
+            "menu": (WELCOME, start_keyboard(game_url, voice_url)),
         }
         text, keyboard = screens.get(data, screens["menu"])
         # Edit the same message so each button visibly opens its own
@@ -240,10 +327,31 @@ def handle_update(update, api, game_url="", server_url="http://127.0.0.1:8766"):
     chat_id = (msg.get("chat") or {}).get("id")
     if chat_id is None or msg.get("chat", {}).get("type") != "private":
         return None
+    code = ""
+    if text.startswith("/join"):
+        code = text[5:].strip()
+    elif text.startswith("/start priv_"):
+        code = text[len("/start priv_"):].strip()
+    elif text.upper().startswith("HM-") and len(text) <= 20:
+        code = text.strip()
+    if code:
+        clean = code.upper().replace("HM-", "")
+        kb = {"inline_keyboard": [
+            [play_button(game_url, "🔐 Подключиться к серверу друга", clean)],
+            [{"text": "🏠 Меню", "callback_data": "menu"}]]}
+        return api.call(
+            "sendMessage", chat_id=chat_id, parse_mode="HTML",
+            text=(f"🔐 Приватный сервер друга, код <code>HM-{clean}</code>.\n"
+                  "Жми кнопку — попадёшь прямо к друзьям."),
+            reply_markup=kb)
     if text.startswith(("/start", "/play", "/menu")):
         return api.call("sendMessage", chat_id=chat_id, text=WELCOME,
                         parse_mode="HTML",
-                        reply_markup=start_keyboard(game_url))
+                        reply_markup=start_keyboard(game_url, voice_url))
+    if text.startswith("/private"):
+        return api.call("sendMessage", chat_id=chat_id, text=PRIVATE_TEXT,
+                        parse_mode="HTML",
+                        reply_markup=private_keyboard(game_url))
     if text.startswith("/server"):
         return api.call("sendMessage", chat_id=chat_id,
                         text=status_text(server_url), parse_mode="HTML",
@@ -266,6 +374,7 @@ def main():
     api = api_from_env()
     game_url = os.environ.get("GAME_URL", "")
     server_url = os.environ.get("SERVER_URL", "http://127.0.0.1:8766")
+    voice_url = os.environ.get("VOICE_CHAT_URL", "")
     me = api.call("getMe")
     print("bot:", (me.get("result") or {}).get("username"), flush=True)
     offset = 0
@@ -283,7 +392,7 @@ def main():
         for upd in res.get("result", []):
             offset = upd["update_id"] + 1
             try:
-                handle_update(upd, api, game_url, server_url)
+                handle_update(upd, api, game_url, server_url, voice_url)
             except Exception as e:
                 print("update error:", e, flush=True)
 

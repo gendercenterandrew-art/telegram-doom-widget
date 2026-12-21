@@ -48,7 +48,7 @@ class BotTest(unittest.TestCase):
         kb = game_bot.start_keyboard("https://example.com/index.html")
         play = kb["inline_keyboard"][0][0]
         self.assertEqual(play["web_app"]["url"],
-                         "https://example.com/index.html")
+                         "https://example.com/index.html?room=main")
 
     def test_play_sends_widget_and_fallback(self):
         api = FakeApi(widget_ok=True)
@@ -64,7 +64,7 @@ class BotTest(unittest.TestCase):
         ok = game_bot.status_text("http://x", fetch=lambda u: {
             "online": 3, "map": "Hell Maze 16x16", "uptime_sec": 3661,
             "rooms": {"main": 3}})
-        self.assertIn("Онлайн: <b>3</b>", ok)
+        self.assertIn("Онлайн всего: <b>3</b>", ok)
         self.assertIn("1 ч 1 мин", ok)
 
         def boom(u):
@@ -80,16 +80,16 @@ class BotTest(unittest.TestCase):
             method, p = api.calls[-1]
             self.assertEqual(method, "sendMessage")
             screens[data] = (p["text"], p["reply_markup"])
-        self.assertIn("Главный сервер", screens["server"][0])
+        self.assertIn("Серверы Hell Maze", screens["server"][0])
         self.assertIn("Управление", screens["controls"][0])
-        self.assertIn("Жми «Играть»", screens["menu"][0])
+        self.assertIn("Играть со всеми", screens["menu"][0])
         self.assertNotEqual(screens["server"][1], screens["controls"][1])
         self.assertNotEqual(screens["server"][1], screens["menu"][1])
         server_btns = [b["text"] for row in
                        screens["server"][1]["inline_keyboard"] for b in row]
         self.assertTrue(any("Обновить" in t for t in server_btns))
         play = screens["menu"][1]["inline_keyboard"][0][0]
-        self.assertEqual(play["web_app"]["url"], "https://example.com/")
+        self.assertEqual(play["web_app"]["url"], "https://example.com/?room=main")
 
     def test_callback_edits_message_in_place(self):
         api = FakeApi()
@@ -99,6 +99,46 @@ class BotTest(unittest.TestCase):
         method, p = api.calls[-1]
         self.assertEqual(method, "editMessageText")
         self.assertEqual(p["message_id"], 7)
+
+    def test_start_has_main_peace_private_and_voice(self):
+        kb = game_bot.start_keyboard("https://example.com/",
+                                     "https://t.me/hellmaze_voice")
+        btns = [b for row in kb["inline_keyboard"] for b in row]
+        texts = [b["text"] for b in btns]
+        self.assertTrue(any("Играть со всеми" in t for t in texts))
+        self.assertTrue(any("Сервер №2" in t for t in texts))
+        self.assertTrue(any("Приватный" in t for t in texts))
+        voice = next(b for b in btns if "Голосовой" in b["text"])
+        self.assertEqual(voice["url"], "https://t.me/hellmaze_voice")
+        play = btns[0]
+        self.assertIn("room=main", play["web_app"]["url"])
+        peace = next(b for b in btns if "Сервер №2" in b["text"])
+        self.assertIn("room=peace", peace["web_app"]["url"])
+
+    def test_join_by_friend_code_and_deep_link(self):
+        for text in ("/join HM-ABC123", "HM-ABC123", "/start priv_ABC123"):
+            api = FakeApi()
+            game_bot.handle_update(msg(text), api,
+                                   game_url="https://example.com/")
+            method, p = api.calls[-1]
+            btn = p["reply_markup"]["inline_keyboard"][0][0]
+            self.assertIn("room=ABC123", btn["web_app"]["url"], text)
+
+    def test_private_create_callback_shows_code(self):
+        import unittest.mock as mock
+        api = FakeApi()
+        upd = cb("private_create")
+        upd["callback_query"]["from"] = {"first_name": "Law"}
+        with mock.patch.object(game_bot, "create_private", return_value={
+                "code": "ABC123", "invite_code": "HM-ABC123",
+                "owner_token": "tok123"}):
+            game_bot.handle_update(upd, api,
+                                   game_url="https://example.com/")
+        method, p = api.calls[-1]
+        self.assertIn("HM-ABC123", p["text"])
+        btn = p["reply_markup"]["inline_keyboard"][0][0]
+        self.assertIn("room=ABC123", btn["web_app"]["url"])
+        self.assertIn("owner=tok123", btn["web_app"]["url"])
 
     def test_group_chats_ignored(self):
         api = FakeApi()

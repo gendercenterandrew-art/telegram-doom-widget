@@ -33,10 +33,20 @@ kbd{background:#fff2;border-radius:4px;padding:0 5px;font-family:inherit}
 <br>Чувствительность поворота <input type=range id=sens min=0.4 max=2.2 step=0.1 style="width:45%">
 </div>
 <div style="background:#0006;border-radius:12px;padding:8px;margin-top:8px;font-size:14px">
-<b>🌐 Главный сервер</b> <span id=mpstatus>офлайн — одиночная игра</span><br>
+<b>🌐 Серверы</b> <span id=mpstatus>офлайн — одиночная игра</span><br>
 <input id=mpname placeholder="Твоё имя" maxlength=24 style="width:38%;padding:8px;border-radius:8px;border:0">
-<input id=mproom placeholder="Код комнаты (необязательно)" maxlength=32 style="width:38%;padding:8px;border-radius:8px;border:0">
-<button id=mpjoin style="font-size:15px;padding:8px 12px">🌐 Играть со всеми</button>
+<button id=mpjoin style="font-size:15px;padding:8px 12px">🌐 №1 Играть со всеми</button>
+<button id=mppeace style="font-size:15px;padding:8px 12px">🕊 №2 Мирный</button>
+<br><input id=mproom placeholder="Код друга, напр. HM-ABC123" maxlength=32 style="width:38%;padding:8px;border-radius:8px;border:0">
+<button id=mpprivate style="font-size:15px;padding:8px 12px">🔐 К другу по коду</button>
+<button id=mpcreate style="font-size:15px;padding:8px 12px">➕ Свой сервер</button>
+<div id=mpown style="margin-top:6px"></div>
+<div style="margin-top:6px"><b>🎙 Голосовой чат Telegram</b>
+<a id=voicechat href="#" target="_blank" style="color:#fbbf24">открыть конференцию сервера</a>
+<span id=voicenote style="opacity:.8">(ссылку задаёт владелец сервера)</span><br>
+<label><input type=checkbox id=listenonly> 🎧 Только слушать (чат только читать)</label>
+<label><input type=checkbox id=muteall> 🔇 Заглушить всех в чате</label>
+<div style="opacity:.8">Mute у игрока в списке ниже прячет его сообщения у тебя. В самом голосовом чате Telegram каждого глушит кнопка микрофона у участника — бот этим управлять не может.</div></div>
 <div id=mponline style="margin-top:6px"></div>
 <div id=mpchat style="max-height:110px;overflow:auto;margin-top:6px;text-align:left"></div>
 <input id=mptext placeholder="Сообщение в чат…" maxlength=200 style="width:72%;padding:8px;border-radius:8px;border:0">
@@ -87,7 +97,7 @@ if(free(nx,P.y))P.x=nx;if(free(P.x,ny))P.y=ny;cd-=dt;fl-=dt;
 E.forEach(function(e){var d=Math.hypot(P.x-e.x,P.y-e.y);e.at-=dt;
 if(d>.75&&d<8&&los(e)){var vx=(P.x-e.x)/d*1.15*dt,vy=(P.y-e.y)/d*1.15*dt;
 if(free(e.x+vx,e.y))e.x+=vx;if(free(e.x,e.y+vy))e.y+=vy}
-else if(d<=.85&&e.at<=0){e.at=.8;hp-=9;if(hp<=0){hp=0;dead=1}}})}
+else if(d<=.85&&e.at<=0&&!(MP&&mpMode=='peace')){e.at=.8;hp-=9;if(hp<=0){hp=0;dead=1}}})}
 x.fillStyle='#2a1220';x.fillRect(0,0,W,120);x.fillStyle='#17100d';x.fillRect(0,120,W,120);
 x.fillStyle='#4a1f2b';for(var i=0;i<24;i++)x.fillRect((i*67)%W,18+(i*29)%70,3,3);
 var z=[];
@@ -176,14 +186,27 @@ var fireHeld=false;
 setInterval(function(){if(fireHeld&&SET.autofire)shoot()},120);
 
 // --- multiplayer: main public server (room "main"), private code optional ---
-var mpShoot=false,mpTimer=null;
+var mpShoot=false,mpTimer=null,mpMode='combat',mpOwner='',MUTED={};
+try{MUTED=JSON.parse(localStorage.getItem('hellmaze_muted')||'{}')}catch(e){}
+function saveMuted(){try{localStorage.setItem('hellmaze_muted',JSON.stringify(MUTED))}catch(e){}}
 function mpApi(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()})}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function mpRender(st){REMOTE=st.players.filter(function(p){return p.id!=MP.id});
- document.getElementById('mpstatus').textContent='онлайн: '+st.online+' · '+(st.room=='main'?'общий мир':'комната '+st.room);
+ mpMode=st.mode||'combat';
+ var title=(st.server&&st.server.title)||st.room;
+ document.getElementById('mpstatus').textContent=title+' · онлайн: '+st.online+(mpMode=='peace'?' · 🕊 без урона':'');
+ document.getElementById('f').innerHTML=mpMode=='peace'?'🕊<br>МИР':'🔫<br>ОГОНЬ';
  document.getElementById('mponline').innerHTML=st.players.map(function(p){
-  return (p.dead?'💀 ':'🟢 ')+esc(p.name)+' ❤️'+p.hp+' ⭐'+p.score}).join(' · ');
- document.getElementById('mpchat').innerHTML=st.chat.map(function(m){
+  var m=MUTED[p.name];
+  return '<div>'+(p.dead?'💀 ':'🟢 ')+esc(p.name)+' ❤️'+p.hp+' ⭐'+p.score+
+   (p.id!=MP.id?' <button data-mute="'+esc(p.name)+'" style="font-size:12px;padding:3px 8px">'+
+    (m?'🔊 Включить':'🔇 Заглушить')+'</button>':' (ты)')+'</div>'}).join('');
+ document.querySelectorAll('[data-mute]').forEach(function(b){
+  b.addEventListener('click',function(){var n=b.dataset.mute;
+   MUTED[n]=!MUTED[n];saveMuted();mpRender(st)})});
+ var hideAll=document.getElementById('muteall').checked;
+ document.getElementById('mpchat').innerHTML=st.chat.filter(function(m){
+  return !hideAll&&!MUTED[m.name]}).map(function(m){
   return '<div><b>'+esc(m.name)+':</b> '+esc(m.text)+'</div>'}).join('')+
   st.events.map(function(e){return '<div style="opacity:.7">'+esc(e)+'</div>'}).join('');
  var ch=document.getElementById('mpchat');ch.scrollTop=ch.scrollHeight;
@@ -195,23 +218,48 @@ function mpPoll(){if(!MP)return;
  .catch(function(){document.getElementById('mpstatus').textContent='сервер недоступен'})}
 function mpStop(){MP=null;REMOTE=[];clearInterval(mpTimer);
  document.getElementById('mpstatus').textContent='офлайн — одиночная игра';
- document.getElementById('mpjoin').textContent='🌐 Играть со всеми'}
-document.getElementById('mpjoin').addEventListener('click',function(){
- if(MP){mpApi('/api/leave',{id:MP.id,room:MP.room}).catch(function(){});mpStop();return}
+ document.getElementById('mpjoin').textContent='🌐 №1 Играть со всеми';mpMode='combat';document.getElementById('f').innerHTML='🔫<br>ОГОНЬ'}
+function mpJoin(room){if(MP){mpApi('/api/leave',{id:MP.id,room:MP.room}).catch(function(){});mpStop();return}
  var name=document.getElementById('mpname').value||'Игрок';
- var room=document.getElementById('mproom').value.trim()||'main';
  mpApi('/api/join',{name:name,room:room}).then(function(r){
+  if(r.error){document.getElementById('mpstatus').textContent='🔐 '+(r.hint||'сервер не найден');return}
   MP={id:r.id,room:r.room};P.x=r.x;P.y=r.y;dead=0;hp=100;
   document.getElementById('mpjoin').textContent='🚪 Выйти';
-  mpRender(r.state);mpTimer=setInterval(mpPoll,150);mpPoll()})
- .catch(function(){document.getElementById('mpstatus').textContent='сервер недоступен — запусти server.py'})});
+  mpRender(r.state);mpTimer=setInterval(mpPoll,150);mpPoll();
+  document.getElementById('menu').style.display='none'})
+ .catch(function(){document.getElementById('mpstatus').textContent='сервер недоступен — запусти server.py'})}
+document.getElementById('mpjoin').addEventListener('click',function(){mpJoin('main')});
+document.getElementById('mppeace').addEventListener('click',function(){if(!MP)mpJoin('peace')});
+document.getElementById('mpprivate').addEventListener('click',function(){
+ if(!MP)mpJoin(document.getElementById('mproom').value.trim()||'main')});
+document.getElementById('mpcreate').addEventListener('click',function(){
+ var name=document.getElementById('mpname').value||'Игрок';
+ mpApi('/api/private/create',{owner:name,mode:'combat'}).then(function(r){
+  if(!r.code){document.getElementById('mpstatus').textContent='не удалось создать сервер';return}
+  mpOwner=r.owner_token;
+  document.getElementById('mpown').innerHTML='🔐 Твой сервер! Код для друзей: <b>'+esc(r.invite_code)+
+   '</b> — поделись им, друзья введут код здесь или отправят боту. '+
+   '<button id=mpclose style="font-size:12px;padding:4px 8px">🔒 Закрыть сервер</button> '+
+   '<button id=mpmode style="font-size:12px;padding:4px 8px">🕊/🔥 Сменить режим</button>';
+  document.getElementById('mproom').value=r.invite_code;
+  document.getElementById('mpclose').addEventListener('click',function(){
+   mpApi('/api/private/close',{code:r.code,owner_token:mpOwner}).then(function(){
+    if(MP)mpStop();document.getElementById('mpown').textContent='Сервер закрыт.'})});
+  document.getElementById('mpmode').addEventListener('click',function(){
+   mpApi('/api/private/mode',{code:r.code,owner_token:mpOwner,
+    mode:mpMode=='peace'?'combat':'peace'}).then(function(){mpPoll()})});
+  if(!MP)mpJoin(r.code)}).catch(function(){})});
 document.getElementById('mpsend').addEventListener('click',function(){
+ if(document.getElementById('listenonly').checked){
+  document.getElementById('mpstatus').textContent='🎧 Режим «только слушать»: чат только для чтения';return}
  var t=document.getElementById('mptext').value.trim();if(!MP||!t)return;
  document.getElementById('mptext').value='';
  mpApi('/api/chat',{id:MP.id,room:MP.room,text:t}).then(mpRender).catch(function(){})});
 document.getElementById('mptext').addEventListener('keydown',function(e){
  if(e.key=='Enter')document.getElementById('mpsend').click();e.stopPropagation()});
-var _shoot2=shoot;shoot=function(){if(MP)mpShoot=true;_shoot2()};
+var _shoot2=shoot;shoot=function(){if(MP&&mpMode=='peace'){
+ document.getElementById('mpstatus').textContent='🕊 Мирный сервер: без стрельбы, только общение';return}
+ if(MP)mpShoot=true;_shoot2()};
 // remote players as sprites with names (drawn over the frame)
 (function drawRemote(){requestAnimationFrame(drawRemote);if(!REMOTE.length)return;
  REMOTE.forEach(function(e){if(e.dead)return;
@@ -230,6 +278,19 @@ var _shoot2=shoot;shoot=function(){if(MP)mpShoot=true;_shoot2()};
 addEventListener('beforeunload',function(){if(MP)navigator.sendBeacon&&
  navigator.sendBeacon('/api/leave',JSON.stringify({id:MP.id,room:MP.room}))});
 
+fetch('/api/status').then(function(r){return r.json()}).then(function(st){
+ if(st.voice_chat_url){var a=document.getElementById('voicechat');
+  a.href=st.voice_chat_url;document.getElementById('voicenote').textContent=
+  '— присоединяйся, слушай всех или глуши выборочно в Telegram'}}).catch(function(){});
+(function(){var q=new URLSearchParams(location.search),room=q.get('room');
+ mpOwner=q.get('owner')||'';
+ try{var tg=window.Telegram&&Telegram.WebApp;
+  if(tg&&tg.initDataUnsafe){if(tg.initDataUnsafe.user&&tg.initDataUnsafe.user.first_name)
+    document.getElementById('mpname').value=tg.initDataUnsafe.user.first_name;
+   var sp=tg.initDataUnsafe.start_param||'';
+   if(!room&&sp.indexOf('priv_')==0)room=sp.slice(5);
+   if(!room&&(sp=='main'||sp=='peace'))room=sp}}catch(e){}
+ if(room)mpJoin(room)})();
 requestAnimationFrame(draw);
 </script>
 </body></html>

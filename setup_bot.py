@@ -12,16 +12,20 @@ import bot as game_bot
 ROOT = pathlib.Path(__file__).resolve().parent
 COMMANDS = {
     "ru": [("start", "🔥 Играть в Hell Maze"),
-           ("server", "🌐 Главный сервер: онлайн"),
+           ("server", "🌐 Серверы: №1 со всеми, №2 мирный"),
+           ("private", "🔐 Свой приватный сервер по коду"),
+           ("join", "🔐 Подключиться по коду друга"),
            ("controls", "⚙️ Управление")],
     "en": [("start", "🔥 Play Hell Maze"),
-           ("server", "🌐 Main server: online"),
+           ("server", "🌐 Servers: #1 everyone, #2 peaceful"),
+           ("private", "🔐 Your private server by code"),
+           ("join", "🔐 Join with a friend's code"),
            ("controls", "⚙️ Controls")],
 }
 DESCRIPTION = {
     "ru": "🔥 Hell Maze — ретро-шутер в Telegram. Лабиринт, демоны, "
-          "главный мультиплеерный сервер: играй со всеми, чат и счёт. "
-          "Управление на выбор: кнопки, джойстик, свайп.",
+          "сервер №1 — играть со всеми, №2 — мирный, приватный по коду. "
+          "Крест, одна кнопка огня, свайп, клавиатура.",
     "en": "🔥 Hell Maze — a retro shooter inside Telegram. Maze, "
           "demons, one main multiplayer server: play with everyone, "
           "chat and score. Controls: buttons, joystick or swipe.",
