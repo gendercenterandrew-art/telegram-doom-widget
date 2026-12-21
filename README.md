@@ -41,8 +41,9 @@ python3 -c "import zlib,sys; d=open('widget.html','rb').read(); print(len(d), le
 
 ## Mini App version — `index.html`
 
-Same engine, bigger screen: WASD/arrows, mouse drag to turn, click or
-space to fire, touch buttons + swipe, WebAudio synthesized shots,
+Same engine, bigger screen: WASD/arrows + Q/E strafe + Shift run,
+space/click to fire, D-pad cross + one fire button + swipe to turn,
+WebAudio synthesized shots,
 Telegram WebApp fullscreen/expand with plain-browser fallback.
 
 Host `index.html` on any HTTPS static host (GitHub Pages, Netlify,
@@ -100,9 +101,11 @@ network access, so multiplayer lives in the Mini App version.
 
 ## ⚙️ Control options
 
-Buttons / joystick / swipe-to-turn, autofire, sensitivity slider,
-left-handed layout, WASD+arrows+mouse in the Mini App. Settings are
-saved (`localStorage`) in both the widget and the Mini App.
+Minimal interface: D-pad cross (like keyboard arrows), one big fire
+button, swipe on screen to turn, tap to fire, full keyboard
+(WASD/arrows, Q/E strafe, Shift run, space fire). Everything else —
+autofire, sensitivity, left-handed layout, server join — hides behind
+one ⚙️ menu button. Settings are saved (`localStorage`).
 
 ## 🤖 Game bot — `doom_Telegram_game` (`bot.py`)
 

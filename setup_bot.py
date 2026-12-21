@@ -30,33 +30,34 @@ SHORT = {"ru": "🔥 Ретро-шутер в Telegram + мультиплеер�
          "en": "🔥 Retro shooter in Telegram + multiplayer server"}
 
 
-def set_avatar(token):
+def set_avatar(api):
     path = ROOT / "assets" / "avatar.png"
     if not path.exists():
         print("avatar: assets/avatar.png нет — python3 assets/make_avatar.py")
         return
     boundary = "hellmaze-boundary"
+    photo = json.dumps({"type": "static", "photo": "attach://photo"})
     body = (f"--{boundary}\r\nContent-Disposition: form-data; "
+            f"name=\"photo\"\r\n\r\n{photo}\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; "
             f"name=\"photo\"; filename=\"avatar.png\"\r\n"
             f"Content-Type: image/png\r\n\r\n").encode() \
         + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{token}/setMyProfilePhoto",
-        data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
     try:
-        print("avatar", json.loads(
-            urllib.request.urlopen(req, timeout=30).read()).get("ok"))
+        res = api.call_multipart(
+            "setMyProfilePhoto", body,
+            f"multipart/form-data; boundary={boundary}")
+        print("avatar", res.get("ok"), res.get("description", ""))
     except Exception as e:
         print("avatar failed (поставь вручную в BotFather):", e)
 
 
 def main():
     game_bot.load_env()
-    token = os.environ.get("BOT_TOKEN", "")
-    if not token:
-        raise SystemExit("BOT_TOKEN не задан в .env")
-    api = game_bot.Api(token)
+    if not os.environ.get("BOT_TOKEN") and \
+            not os.environ.get("TELEGRAM_CONNECTOR"):
+        raise SystemExit("BOT_TOKEN / TELEGRAM_CONNECTOR не задан в .env")
+    api = game_bot.api_from_env()
     me = api.call("getMe").get("result") or {}
     print("bot:", me.get("first_name"), "@" + str(me.get("username")))
     for lang in ("ru", "en"):
@@ -70,7 +71,7 @@ def main():
         print(lang, "short", api.call(
             "setMyShortDescription", language_code=lang,
             short_description=SHORT[lang]).get("ok"))
-    set_avatar(token)
+    set_avatar(api)
 
 
 if __name__ == "__main__":

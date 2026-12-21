@@ -29,6 +29,27 @@ class WidgetTests(unittest.TestCase):
                       "HELL MAZE"):
             self.assertIn(piece, self.html)
 
+    def test_minimal_controls_dpad_cross_and_keyboard(self):
+        # D-pad cross (up / left-right / down), one fire button, gear menu
+        for name in ("widget.html", "index.html"):
+            html = (ROOT / name).read_text(encoding="utf-8")
+            keys = re.findall(r"data-k=(\w)", html)
+            self.assertEqual(keys, ["u", "l", "r", "d"], name)
+            self.assertIn('id=d', html, name)
+            self.assertIn('id=gear', html, name)
+            self.assertIn('id=menu', html, name)
+            self.assertIn("display:none", html.split('id=menu')[1][:80], name)
+            # no analog joystick / control-mode selector clutter
+            self.assertNotIn("joybase", html, name)
+            self.assertNotIn("id=ctl", html, name)
+            # keyboard: WASD/arrows, strafe, run, space fire
+            self.assertIn("keydown", html, name)
+            self.assertIn("keyup", html, name)
+        index = (ROOT / "index.html").read_text(encoding="utf-8")
+        for code in ("KeyW", "ArrowUp", "KeyQ", "KeyE", "ShiftLeft", "Space"):
+            self.assertIn(code, index)
+        self.assertIn("tabindex=0", index)
+
     def test_js_syntax(self):
         node = shutil.which("node")
         if not node:

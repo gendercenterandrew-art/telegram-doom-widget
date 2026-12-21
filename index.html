@@ -7,24 +7,30 @@ body{margin:0;background:#160b12;color:#fff;font-family:system-ui,sans-serif;use
 #w{max-width:760px;margin:auto;padding:8px}body{min-height:100vh;background:radial-gradient(circle at 50% 0,#4a1020,#160b12 65%)}
 canvas{width:100%;display:block;border-radius:10px;background:#201018;touch-action:none}
 #h{display:flex;justify-content:space-between;font-weight:700;padding:5px 2px;font-size:14px}
-#c{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+#c{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding:0 4px}
+#d{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+#d button{font-size:26px;padding:0;border-radius:14px}
+#d i{background:#ffffff14;border-radius:14px}
 button{font-size:24px;padding:13px 0;border:0;border-radius:12px;background:#5b2333;color:#fff;touch-action:none}
 button:active{background:#a8324a}
-#f{background:#b91c1c;font-size:20px;font-weight:800}
+#f{background:#b91c1c;font-size:19px;font-weight:800;width:104px;height:104px;border-radius:50%}
+#gear{font-size:15px;padding:7px 12px;background:#0007}
+kbd{background:#fff2;border-radius:4px;padding:0 5px;font-family:inherit}
 </style></head><body>
 <div id=w>
-<div id=h><span>🔥 HELL MAZE</span><span id=s></span></div>
-<canvas id=g width=384 height=240></canvas>
+<div id=h><span>🔥 HELL MAZE</span><span id=s></span><button id=gear>⚙️ Меню</button></div>
+<canvas id=g width=384 height=240 tabindex=0 title="Кликни сюда — и играй с клавиатуры"></canvas>
 <div id=c>
-<button data-k=l>◀</button><button data-k=u>▲</button><button data-k=d>▼</button><button data-k=r>▶</button><button id=f>🔫 ОГОНЬ</button>
+<div id=d><i></i><button data-k=u aria-label="Вперёд">▲</button><i></i><button data-k=l aria-label="Влево">◀</button><i></i><button data-k=r aria-label="Вправо">▶</button><i></i><button data-k=d aria-label="Назад">▼</button><i></i></div>
+<button id=f>🔫<br>ОГОНЬ</button>
 </div>
-<div id=joy style="display:none;position:relative;height:120px;margin-top:6px"><div id=joybase style="position:absolute;left:18px;bottom:8px;width:104px;height:104px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55"><div id=joystick style="position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:#a8324a"></div></div><button id=f2 style="position:absolute;right:18px;bottom:22px;width:92px;height:92px;border-radius:50%">🔫</button></div>
+<div style="text-align:center;opacity:.85;font-size:13px;padding:6px">⌨️ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / стрелки — движение · <kbd>Q</kbd>/<kbd>E</kbd> — шаг вбок · <kbd>Shift</kbd> — бег · <kbd>Пробел</kbd> — огонь<br>📱 Крест — движение · свайп по экрану — поворот · тап — огонь</div>
+<div id=menu style="display:none">
 <div style="background:#0006;border-radius:12px;padding:8px;margin-top:8px;font-size:14px">
-<b>⚙️ Управление</b>
-<select id=ctl><option value=buttons>Кнопки</option><option value=joystick>Джойстик</option><option value=swipe>Свайп по экрану</option></select>
+<b>⚙️ Настройки</b>
 <label><input type=checkbox id=autofire> Автогонь</label>
-<label><input type=checkbox id=lefty> Левша</label>
-<br>Чувствительность <input type=range id=sens min=0.4 max=2.2 step=0.1 style="width:45%">
+<label><input type=checkbox id=lefty> Левша (огонь слева)</label>
+<br>Чувствительность поворота <input type=range id=sens min=0.4 max=2.2 step=0.1 style="width:45%">
 </div>
 <div style="background:#0006;border-radius:12px;padding:8px;margin-top:8px;font-size:14px">
 <b>🌐 Главный сервер</b> <span id=mpstatus>офлайн — одиночная игра</span><br>
@@ -36,7 +42,7 @@ button:active{background:#a8324a}
 <input id=mptext placeholder="Сообщение в чат…" maxlength=200 style="width:72%;padding:8px;border-radius:8px;border:0">
 <button id=mpsend style="font-size:15px;padding:8px 12px">➤</button>
 </div>
-<div style="text-align:center;opacity:.75;font-size:12px;padding:5px">WASD/стрелки — движение · мышь/драг — поворот · клик/пробел — огонь · на телефоне кнопки и свайп по экрану</div>
+</div>
 </div>
 <script>
 var c=document.getElementById('g'),x=c.getContext('2d'),W=384,H=240;
@@ -62,7 +68,7 @@ if(best){best.h-=34;best.x+=Math.cos(P.a)*.12;best.y+=Math.sin(P.a)*.12;
 if(best.h<=0){E.splice(E.indexOf(best),1);sc+=100;am+=6;
 if(!E.length){wv++;hp=Math.min(100,hp+25);am+=30;spawn()}}}}
 document.querySelectorAll('button').forEach(function(b){var k=b.dataset.k;
-if(!k){b.addEventListener('pointerdown',function(e){e.preventDefault();shoot()});return}
+if(!k){if(b.id=='f')b.addEventListener('pointerdown',function(e){e.preventDefault();shoot()});return}
 function on(e){e.preventDefault();K[k]=1}function off(){K[k]=0}
 b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);
 b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
@@ -76,7 +82,7 @@ return{d:Math.max(d,.05),t:(M[my]&&M[my][mx])||'1',s:side,f:hit-(hit|0)}}
 var COL={1:['#8a4b3a','#5f3128'],2:['#7a5c2e','#54401f'],3:['#5d4a7a','#403356'],4:['#38655a','#27473f']};
 function draw(t){var dt=Math.min(.05,(t-t0)/1000||0);t0=t;
 if(!dead){if(K.l)P.a-=2.4*SENS*dt;if(K.r)P.a+=2.4*SENS*dt;
-var mv=(K.u?1:0)-(K.d?1:0),sp=3.1*dt,nx=P.x+Math.cos(P.a)*mv*sp,ny=P.y+Math.sin(P.a)*mv*sp;
+var mv=(K.u?1:0)-(K.d?1:0),st=(K.e?1:0)-(K.q?1:0),sp=3.1*(K.sh?1.6:1)*dt,nx=P.x+(Math.cos(P.a)*mv+Math.sin(P.a)*st)*sp,ny=P.y+(Math.sin(P.a)*mv+Math.cos(P.a)*st)*sp;
 if(free(nx,P.y))P.x=nx;if(free(P.x,ny))P.y=ny;cd-=dt;fl-=dt;
 E.forEach(function(e){var d=Math.hypot(P.x-e.x,P.y-e.y);e.at-=dt;
 if(d>.75&&d<8&&los(e)){var vx=(P.x-e.x)/d*1.15*dt,vy=(P.y-e.y)/d*1.15*dt;
@@ -132,54 +138,43 @@ v.gain.setValueAtTime(g||.06,A.currentTime);v.gain.exponentialRampToValueAtTime(
 o.connect(v);v.connect(A.destination);o.start();o.stop(A.currentTime+d)}catch(e){}}
 var _shoot=shoot;shoot=function(){var before=am;_shoot();if(am<before)beep(140,.12,'sawtooth',.09)};
 document.getElementById('f').addEventListener('pointerdown',function(){});
-addEventListener('keydown',function(e){var k=e.key.toLowerCase();
-if(k=='a'||k=='arrowleft')K.l=1;if(k=='d'||k=='arrowright')K.r=1;
-if(k=='w'||k=='arrowup')K.u=1;if(k=='s'||k=='arrowdown')K.d=1;
-if(k==' '){e.preventDefault();shoot()}});
-addEventListener('keyup',function(e){var k=e.key.toLowerCase();
-if(k=='a'||k=='arrowleft')K.l=0;if(k=='d'||k=='arrowright')K.r=0;
-if(k=='w'||k=='arrowup')K.u=0;if(k=='s'||k=='arrowdown')K.d=0});
-var drag=null;
-c.addEventListener('pointerdown',function(e){drag=e.clientX});
-c.addEventListener('pointermove',function(e){if(drag!==null){P.a+=(e.clientX-drag)*.006*SENS;drag=e.clientX}});
-c.addEventListener('pointerup',function(e){if(drag!==null&&Math.abs(e.clientX-drag)<4)shoot();drag=null});
+var KEYMAP={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',
+KeyD:'r',ArrowRight:'r',KeyQ:'q',KeyE:'e',ShiftLeft:'sh',ShiftRight:'sh'};
+function typing(e){var t=e.target;return t&&(t.tagName=='INPUT'||t.tagName=='SELECT'||t.tagName=='TEXTAREA')}
+addEventListener('keydown',function(e){if(typing(e))return;
+if(KEYMAP[e.code]){K[KEYMAP[e.code]]=1;e.preventDefault()}
+if(e.code=='Space'||e.code=='ControlLeft'){e.preventDefault();shoot()}});
+addEventListener('keyup',function(e){if(KEYMAP[e.code])K[KEYMAP[e.code]]=0});
+addEventListener('blur',function(){K={}});
+c.addEventListener('pointerdown',function(){c.focus()});
+var drag=null,dragT=0,dragMoved=0;
+c.addEventListener('pointerdown',function(e){drag=e.clientX;dragT=Date.now();dragMoved=0});
+c.addEventListener('pointermove',function(e){if(drag!==null){dragMoved+=Math.abs(e.clientX-drag);P.a+=(e.clientX-drag)*.006*SENS;drag=e.clientX}});
+c.addEventListener('pointerup',function(e){if(drag!==null&&dragMoved<6&&Date.now()-dragT<300)shoot();drag=null});
 c.addEventListener('pointercancel',function(){drag=null});
 try{var tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();
 if(tg.requestFullscreen)tg.requestFullscreen()}}catch(e){}
 
 
 // --- control options (saved) ---
-var SET={ctl:'buttons',autofire:false,lefty:false,sens:1};
+var SET={autofire:false,lefty:false,sens:1};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('hellmaze_settings')||'{}'))}catch(e){}
 function applySet(){SENS=SET.sens;
- document.getElementById('c').style.display=SET.ctl=='buttons'?'grid':'none';
- document.getElementById('joy').style.display=SET.ctl=='joystick'?'block':'none';
  document.getElementById('c').style.direction=SET.lefty?'rtl':'ltr';
- document.getElementById('joybase').style.left=SET.lefty?'auto':'18px';
- document.getElementById('joybase').style.right=SET.lefty?'18px':'auto';
- document.getElementById('f2').style.right=SET.lefty?'auto':'18px';
- document.getElementById('f2').style.left=SET.lefty?'18px':'auto';
  try{localStorage.setItem('hellmaze_settings',JSON.stringify(SET))}catch(e){}}
-['ctl','autofire','lefty','sens'].forEach(function(id){var el=document.getElementById(id);
+document.getElementById('gear').addEventListener('click',function(){
+ var m=document.getElementById('menu');
+ m.style.display=m.style.display=='none'?'block':'none'});
+['autofire','lefty','sens'].forEach(function(id){var el=document.getElementById(id);
  el.value=SET[id];el.checked=!!SET[id];
  el.addEventListener('change',function(){SET[id]=el.type=='checkbox'?el.checked:(id=='sens'?+el.value:el.value);applySet()})});
 applySet();
 var fireHeld=false;
-['f','f2'].forEach(function(id){var b=document.getElementById(id);
+['f'].forEach(function(id){var b=document.getElementById(id);
  b.addEventListener('pointerdown',function(e){e.preventDefault();fireHeld=true;shoot()});
  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){fireHeld=false})})});
 setInterval(function(){if(fireHeld&&SET.autofire)shoot()},120);
-// joystick: up/down = move, left/right = turn
-var joyOn=false,joyC=null;
-var jb=document.getElementById('joybase'),js=document.getElementById('joystick');
-jb.addEventListener('pointerdown',function(e){joyOn=true;joyC=jb.getBoundingClientRect();jb.setPointerCapture(e.pointerId);joyMove(e)});
-jb.addEventListener('pointermove',function(e){if(joyOn)joyMove(e)});
-function joyEnd(){joyOn=false;K.u=K.d=K.l=K.r=0;js.style.left='32px';js.style.top='32px'}
-jb.addEventListener('pointerup',joyEnd);jb.addEventListener('pointercancel',joyEnd);
-function joyMove(e){var dx=e.clientX-(joyC.left+52),dy=e.clientY-(joyC.top+52);
- var m=Math.min(36,Math.hypot(dx,dy)),ang=Math.atan2(dy,dx);
- js.style.left=(32+Math.cos(ang)*m)+'px';js.style.top=(32+Math.sin(ang)*m)+'px';
- K.u=dy<-14?1:0;K.d=dy>14?1:0;K.l=dx<-14?1:0;K.r=dx>14?1:0}
+
 // --- multiplayer: main public server (room "main"), private code optional ---
 var mpShoot=false,mpTimer=null;
 function mpApi(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()})}

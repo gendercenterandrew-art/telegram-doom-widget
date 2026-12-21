@@ -189,8 +189,11 @@ class World:
             for room in list(self.rooms):
                 self._prune(room, now)
             rooms = {r: len(p) for r, p in self.rooms.items() if p}
+            players = {r: sorted(v['name'] for v in p.values())
+                       for r, p in self.rooms.items() if p}
             return {'server': 'Hell Maze main server', 'online': sum(rooms.values()),
-                    'rooms': rooms, 'map': 'Hell Maze 16x16',
+                    'rooms': rooms, 'players': players,
+                    'map': 'Hell Maze 16x16',
                     'uptime_sec': int(now - STARTED),
                     'join': 'Open index.html (Mini App) and press '
                             '"🌐 Главный сервер" — no code needed. '
