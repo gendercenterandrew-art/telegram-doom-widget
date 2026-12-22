@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""doom_Telegram_game — Telegram bot for Hell Maze. Pure stdlib.
+"""doom_Telegram_game — настоящий DOOM (doomgeneric+Freedoom) основной
+кнопкой, Hell Maze — отдельная подписанная мини-игра. Pure stdlib.
 
 /start -> big Играть button (Mini App web_app when GAME_URL is https,
 otherwise the in-message HTML widget via sendWidget with honest
@@ -28,26 +29,27 @@ BOT_NAME = "doom_Telegram_game"
 USERNAME_CANDIDATES = ("doom_telegram_game_bot", "doomtelegramgame_bot")
 
 WELCOME = (
-    "🔥 <b>doom_Telegram_game</b> — Hell Maze\n\n"
-    "Ретро-шутер в духе 90-х прямо в Telegram: лабиринт, демоны, "
-    "оружие, миникарта.\n\n"
-    "🌐 <b>Сервер №1</b> — играть со всеми, стрельба и счёт.\n"
-    "🕊 <b>Сервер №2</b> — мирный: общение и прогулки, без урона.\n"
-    "🔐 <b>Приватный сервер</b> — свой, по коду для друзей.\n\n"
-    "Жми «Играть со всеми» 👇"
+    "🔥 <b>DOOM</b> — настоящий движок Doom в Telegram\n\n"
+    "▶ <b>Настоящий DOOM</b> — doomgeneric (открытый код id Software) "
+    "+ Freedoom: настоящие уровни, оружие, монстры, ключи и боссы.\n\n"
+    "Отдельно: <b>Hell Maze</b> — наша мультиплеерная мини-игра "
+    "(не Doom): сервер №1 со всеми, №2 мирный, приватный по коду.\n\n"
+    "Жми «Настоящий DOOM» 👇"
 )
 CONTROLS = (
-    "⚙️ <b>Управление</b> — минимум кнопок\n\n"
-    "• 📱 Крест слева — движение, большая кнопка — огонь, "
-    "свайп по экрану — поворот, тап — огонь\n"
-    "• ⌨️ WASD / стрелки — движение, Q/E — шаг вбок, "
-    "Shift — бег, пробел — огонь\n"
-    "• Настройки и сервер — за кнопкой ⚙️ Меню в игре"
+    "⚙️ <b>Управление DOOM</b>\n\n"
+    "• 📱 Джойстик слева — движение, свайп по экрану — взгляд, "
+    "большая кнопка ОГОНЬ справа; всё одновременно\n"
+    "• 🚪 Действие — двери, 🏃 — бег, цифры — оружие\n"
+    "• ⌨️ Стрелки/WASD — движение, Ctrl — огонь, пробел — действие, "
+    "Shift — бег, 1–7 — оружие, Tab — карта, Esc — меню"
 )
 ABOUT = (
-    "ℹ️ <b>Hell Maze</b> — собственный ретро-шутер, не DOOM и без "
-    "ассетов DOOM: всё рисуется кодом. Открытый код: "
-    "github.com/gendercenterandrew-art/telegram-doom-widget"
+    "ℹ️ <b>Настоящий DOOM</b>: движок doomgeneric (открытый код "
+    "id Software, GPL) в WebAssembly + Freedoom — свободный WAD (BSD), "
+    "коммерческие ассеты id не используются.\n"
+    "<b>Hell Maze</b> — отдельная наша мультиплеерная мини-игра, не Doom.\n"
+    "Открытый код: github.com/gendercenterandrew-art/telegram-doom-widget"
 )
 
 
@@ -138,8 +140,22 @@ def room_url(game_url, room="", owner_token=""):
     return url
 
 
-def play_button(game_url="", label="🔥 Играть", room="", owner_token=""):
-    url = room_url(game_url, room, owner_token)
+def doom_url(game_url):
+    """Real DOOM page under GAME_URL (launcher root or gateway /doom/)."""
+    if not game_url.startswith("https://"):
+        return ""
+    base = game_url.split("?")[0].rstrip("/")
+    if base.endswith("doom.html"):
+        return base
+    if base.endswith("index.html"):
+        base = base[: -len("index.html")].rstrip("/")
+    return base + "/doom.html"
+
+
+def play_button(game_url="", label="▶ Настоящий DOOM", room="",
+                owner_token=""):
+    # room="" is the main action: the REAL Doom engine, never Hell Maze.
+    url = room_url(game_url, room, owner_token) if room else doom_url(game_url)
     return ({"text": label, "web_app": {"url": url}}
             if url else {"text": label, "callback_data": "play"})
 
@@ -151,10 +167,11 @@ def voice_button(voice_url=""):
 
 def start_keyboard(game_url="", voice_url=""):
     return {"inline_keyboard": [
-        [play_button(game_url, "🌐 Играть со всеми", "main")],
-        [play_button(game_url, "🕊 Сервер №2 — мирный", "peace"),
-         {"text": "🔐 Приватный сервер", "callback_data": "private"}],
-        [{"text": "🌐 Серверы и онлайн", "callback_data": "server"},
+        [play_button(game_url, "▶ Настоящий DOOM")],
+        [play_button(game_url, "🌐 Hell Maze: со всеми (мини-игра)", "main")],
+        [play_button(game_url, "🕊 Hell Maze №2 — мирный", "peace"),
+         {"text": "🔐 Приватный Hell Maze", "callback_data": "private"}],
+        [{"text": "🌐 Серверы Hell Maze", "callback_data": "server"},
          {"text": "⚙️ Управление", "callback_data": "controls"}],
         *([[voice_button(voice_url)]] if voice_button(voice_url) else []),
         [{"text": "ℹ️ Об игре", "callback_data": "about"}],
@@ -191,9 +208,10 @@ def create_private(server_url, owner, mode="combat", opener=urllib.request.urlop
 def server_keyboard(game_url=""):
     """Own screen: refresh status or jump straight into the game."""
     return {"inline_keyboard": [
-        [play_button(game_url, "🌐 Играть со всеми", "main")],
-        [play_button(game_url, "🕊 Сервер №2 — мирный", "peace"),
-         {"text": "🔐 Приватный сервер", "callback_data": "private"}],
+        [play_button(game_url, "▶ Настоящий DOOM")],
+        [play_button(game_url, "🌐 Hell Maze: со всеми (мини-игра)", "main")],
+        [play_button(game_url, "🕊 Hell Maze №2 — мирный", "peace"),
+         {"text": "🔐 Приватный Hell Maze", "callback_data": "private"}],
         [{"text": "🔄 Обновить статус", "callback_data": "server"},
          {"text": "🏠 Меню", "callback_data": "menu"}],
     ]}
@@ -225,7 +243,7 @@ def status_text(server_url, fetch=fetch_status):
     except Exception:
         return ("🌐 <b>Серверы Hell Maze</b>\n\nСервер сейчас недоступен. "
                 "Попробуй чуть позже или играй в одиночную версию "
-                "кнопкой «Играть».")
+                "кнопкой «Настоящий DOOM».")
     up = int(s.get("uptime_sec", 0))
     rooms = s.get("rooms") or {}
     import html as _h
@@ -361,7 +379,7 @@ def handle_update(update, api, game_url="", server_url="http://127.0.0.1:8766", 
                         parse_mode="HTML",
                         reply_markup=controls_keyboard(game_url))
     return api.call("sendMessage", chat_id=chat_id,
-                    text="Жми /start — там кнопка «Играть» 🔥")
+                    text="Жми /start — там кнопка «Настоящий DOOM» 🔥")
 
 
 def main():

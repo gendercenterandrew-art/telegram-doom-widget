@@ -41,14 +41,16 @@ class BotTest(unittest.TestCase):
         method, p = api.calls[-1]
         self.assertEqual(method, "sendMessage")
         play = p["reply_markup"]["inline_keyboard"][0][0]
-        self.assertIn("Играть", play["text"])
+        self.assertIn("DOOM", play["text"])
         self.assertEqual(play["callback_data"], "play")
 
     def test_start_play_button_mini_app_when_https(self):
-        kb = game_bot.start_keyboard("https://example.com/index.html")
+        kb = game_bot.start_keyboard("https://example.com/doom/")
         play = kb["inline_keyboard"][0][0]
+        # main button = REAL Doom engine page, never Hell Maze
         self.assertEqual(play["web_app"]["url"],
-                         "https://example.com/index.html?room=main")
+                         "https://example.com/doom/doom.html")
+        self.assertNotIn("room=", play["web_app"]["url"])
 
     def test_play_sends_widget_and_fallback(self):
         api = FakeApi(widget_ok=True)
@@ -82,14 +84,14 @@ class BotTest(unittest.TestCase):
             screens[data] = (p["text"], p["reply_markup"])
         self.assertIn("Серверы Hell Maze", screens["server"][0])
         self.assertIn("Управление", screens["controls"][0])
-        self.assertIn("Играть со всеми", screens["menu"][0])
+        self.assertIn("Настоящий DOOM", screens["menu"][0])
         self.assertNotEqual(screens["server"][1], screens["controls"][1])
         self.assertNotEqual(screens["server"][1], screens["menu"][1])
         server_btns = [b["text"] for row in
                        screens["server"][1]["inline_keyboard"] for b in row]
         self.assertTrue(any("Обновить" in t for t in server_btns))
         play = screens["menu"][1]["inline_keyboard"][0][0]
-        self.assertEqual(play["web_app"]["url"], "https://example.com/?room=main")
+        self.assertEqual(play["web_app"]["url"], "https://example.com/doom.html")
 
     def test_callback_edits_message_in_place(self):
         api = FakeApi()
@@ -105,14 +107,17 @@ class BotTest(unittest.TestCase):
                                      "https://t.me/hellmaze_voice")
         btns = [b for row in kb["inline_keyboard"] for b in row]
         texts = [b["text"] for b in btns]
-        self.assertTrue(any("Играть со всеми" in t for t in texts))
-        self.assertTrue(any("Сервер №2" in t for t in texts))
+        self.assertTrue(any("Hell Maze: со всеми" in t for t in texts))
+        self.assertTrue(any("Hell Maze №2" in t for t in texts))
         self.assertTrue(any("Приватный" in t for t in texts))
         voice = next(b for b in btns if "Голосовой" in b["text"])
         self.assertEqual(voice["url"], "https://t.me/hellmaze_voice")
         play = btns[0]
-        self.assertIn("room=main", play["web_app"]["url"])
-        peace = next(b for b in btns if "Сервер №2" in b["text"])
+        self.assertIn("Настоящий DOOM", play["text"])
+        self.assertTrue(play["web_app"]["url"].endswith("/doom.html"))
+        hell = next(b for b in btns if "Hell Maze: со всеми" in b["text"])
+        self.assertIn("room=main", hell["web_app"]["url"])
+        peace = next(b for b in btns if "Hell Maze №2" in b["text"])
         self.assertIn("room=peace", peace["web_app"]["url"])
 
     def test_join_by_friend_code_and_deep_link(self):

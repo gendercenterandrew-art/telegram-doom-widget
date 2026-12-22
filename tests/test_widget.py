@@ -78,6 +78,9 @@ class RealDoomTests(unittest.TestCase):
         self.assertIn("doom/doomgeneric.js", html)
         self.assertIn("Freedoom", html)
         self.assertIn("id=joy", html)          # mobile joystick
+        self.assertIn("safe-area-inset", html)  # HUD below Telegram header
+        self.assertIn("100dvh", html)
+        self.assertIn("viewport-fit=cover", html)
         self.assertIn("ControlLeft", html)     # fire button
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn("doom.html", index)      # launcher menu
