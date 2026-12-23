@@ -22,7 +22,12 @@ import pathlib
 import secrets
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from doomnet_router import DoomNet, WSConn, ws_accept_key
+
+DOOMNET = DoomNet()   # real Chocolate Doom netplay rooms (WS router)
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MAP = [
@@ -374,6 +379,16 @@ class Handler(BaseHTTPRequestHandler):
                                        'application/wasm'),
             '/doom/doomgeneric.data': ('doom/doomgeneric.data',
                                        'application/octet-stream'),
+            '/doomnet.html': ('doomnet.html', 'text/html; charset=utf-8'),
+            '/doomnet/websockets-doom.js': ('doomnet/websockets-doom.js',
+                                            'text/javascript'),
+            '/doomnet/websockets-doom.wasm': ('doomnet/websockets-doom.wasm',
+                                              'application/wasm'),
+            '/doomnet/doom1.wad': ('doomnet/doom1.wad',
+                                   'application/octet-stream'),
+            '/doomnet/doom2.wad': ('doomnet/doom2.wad',
+                                   'application/octet-stream'),
+            '/doomnet/default.cfg': ('doomnet/default.cfg', 'text/plain'),
         }
         if path in static:
             name, ctype = static[path]
@@ -384,9 +399,33 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, {'error': 'not_built',
                                  'hint': 'scripts/build_doom.sh'})
         elif path == '/api/status':
-            self._send(200, WORLD.status())
+            out = WORLD.status()
+            out.update(DOOMNET.status())
+            self._send(200, out)
+        elif path == '/api/doomnet/status':
+            self._send(200, DOOMNET.status())
+        elif path == '/api/doomnet/ws':
+            self._doomnet_ws()
         else:
             self._send(404, {'error': 'not_found'})
+
+    def _doomnet_ws(self):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        code = (q.get('room') or [''])[0]
+        token = (q.get('token') or [''])[0]
+        key = self.headers.get('Sec-WebSocket-Key') or ''
+        if self.headers.get('Upgrade', '').lower() != 'websocket' or not key:
+            return self._send(400, {'error': 'expected_websocket'})
+        conn = WSConn(self.connection, self.rfile)
+        if DOOMNET.connect(code, token, conn) is None:
+            return self._send(404, {'error': 'room_or_token_invalid'})
+        self.send_response(101)
+        self.send_header('Upgrade', 'websocket')
+        self.send_header('Connection', 'Upgrade')
+        self.send_header('Sec-WebSocket-Accept', ws_accept_key(key))
+        self.end_headers()
+        self.close_connection = True
+        conn.run(DOOMNET)   # blocks this handler thread for the session
 
     def do_POST(self):
         try:
@@ -417,6 +456,14 @@ class Handler(BaseHTTPRequestHandler):
                                 body.get('text'))
             elif self.path == '/api/leave':
                 out = WORLD.leave(body.get('id'), body.get('room'))
+            elif self.path == '/api/doomnet/public':
+                out = DOOMNET.join_public(body.get('players'),
+                                          body.get('mode'))
+            elif self.path == '/api/doomnet/create':
+                out = DOOMNET.create_private(body.get('players'),
+                                             body.get('mode'))
+            elif self.path == '/api/doomnet/join':
+                out = DOOMNET.join_private(body.get('code'))
             else:
                 return self._send(404, {'error': 'not_found'})
         except Exception as exc:  # never crash the main server on bad input

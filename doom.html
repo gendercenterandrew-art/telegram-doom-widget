@@ -3,121 +3,211 @@
 <title>DOOM — настоящий движок + Freedoom</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui;user-select:none;-webkit-user-select:none;overflow:hidden;overscroll-behavior:none}
-body{display:flex;flex-direction:column;height:100dvh}
-/* compact bar BELOW Telegram header / notch: safe-area aware */
-#bar{display:flex;gap:8px;align-items:center;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px;
- padding-top:calc(4px + var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px)));
- background:#1a0808;font-weight:700;font-size:14px;flex:0 0 auto;z-index:5}
-#bar a{color:#fbbf24;text-decoration:none;white-space:nowrap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0a0505;color:#fff;font-family:system-ui;user-select:none;-webkit-user-select:none;overflow:hidden;overscroll-behavior:none}
+body{height:100dvh}
+#app{display:flex;flex-direction:column;height:100dvh}
+/* CSS landscape fallback: Telegram WebView often ignores orientation.lock,
+   so rotate the whole game 90deg inside portrait; user turns the phone. */
+body.rotated #app{position:fixed;left:50%;top:50%;width:100dvh;height:100vw;
+ transform:translate(-50%,-50%) rotate(90deg)}
+body.rotated canvas{width:min(100dvh,calc((100vw - 40px)*1.6))}
+body.rotated #joy{width:104px;height:104px}
+body.rotated .btns{grid-template-columns:50px 68px}
+body.rotated .btns button{height:50px}body.rotated #fire{height:68px}
+#bar{display:flex;gap:8px;align-items:center;flex:0 0 auto;z-index:5;background:#1a0808;font-weight:700;font-size:14px;
+ padding:calc(4px + var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))) calc(8px + env(safe-area-inset-right,0px)) 4px calc(8px + env(safe-area-inset-left,0px))}
+#bar a{color:#fbbf24;text-decoration:none;white-space:nowrap;padding:6px 2px}
 #bar .sp{flex:1}
-button{background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:8px 11px;font-weight:700;touch-action:none}
-/* game fills ALL remaining height: the Doom status bar (HP/armor/ammo)
-   is the bottom strip of the canvas, so it sits low and big on phones */
+button{background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:8px 11px;font-weight:700;touch-action:none;font:inherit}
+button:active{transform:scale(.96)}
 #wrap{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
-canvas{display:block;background:#000;touch-action:none;image-rendering:pixelated;
- width:min(100vw,calc((100dvh - 40px)*1.6));height:auto;aspect-ratio:8/5;max-height:100%}
-@media (orientation:portrait){
- /* portrait phone: canvas full width, controls overlay the black area
-    under it; HUD strip is as wide as the screen = readable */
- canvas{width:100vw}
-}
-#load{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#000d;text-align:center;padding:20px;z-index:4}
-#load h2{margin:0;font-size:30px;letter-spacing:2px}
-#start{font-size:22px;padding:18px 34px;background:#b91c1c;border-radius:14px}
-small{opacity:.85;max-width:520px;line-height:1.45}
-/* overlay controls: bottom corners, above home indicator, semi-transparent
-   so they never hide the HUD strip in the middle */
-#ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-between;align-items:flex-end;
- padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));
- pointer-events:none}
+canvas{display:block;background:#000;touch-action:none;image-rendering:pixelated;aspect-ratio:8/5;
+ width:min(100vw,calc((100dvh - 40px)*1.6));max-height:100%}
+@media (orientation:portrait){canvas{width:100vw}}
+/* landscape: canvas as large as possible, HUD strip (bottom of canvas) stays visible above controls */
+@media (orientation:landscape){#bar{padding-top:2px;padding-bottom:2px;font-size:12px}
+ canvas{width:min(100vw,calc((100dvh - 34px)*1.6))}}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;
+ background:#0a0505f2;text-align:center;padding:20px;z-index:8}
+#load h2{margin:0;font-size:34px;letter-spacing:3px;color:#f87171}
+#start{font-size:24px;padding:20px 44px;background:#b91c1c;border-radius:16px;min-width:min(320px,86vw)}
+#rotate{font-size:15px;padding:12px 20px;background:#292524;border:1px solid #fbbf2455;color:#fbbf24}
+small{opacity:.85;max-width:520px;line-height:1.5}
+#progwrap{width:min(420px,86vw);height:14px;background:#292524;border-radius:99px;overflow:hidden;display:none}
+#progbar{height:100%;width:0;background:#dc2626;transition:width .2s}
+#prog{font-size:15px;min-height:20px}
+/* controls: hidden until the game runs; bottom corners, translucent, never over the HUD centre */
+#ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;
+ padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+body.playing #ctl{display:flex}
 #ctl>*{pointer-events:auto}
-#joy{width:128px;height:128px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff33;position:relative;touch-action:none}
-#knob{width:52px;height:52px;border-radius:50%;background:#b91c1ccc;position:absolute;left:38px;top:38px}
-.btns{display:grid;grid-template-columns:62px 76px;gap:8px;align-items:end}
-.btns button{height:62px;border-radius:50%;font-size:12px;background:#7f1d1dcc}
-#fire{background:#dc2626e6;font-size:15px;height:76px}
-#weap{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:4px;
- bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-#weap button{padding:6px 9px;background:#00000099;border:1px solid #ffffff33;font-size:13px}
-@media (max-width:480px){#weap{display:none}} /* weapon cycle button instead */
+#joy{width:124px;height:124px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff33;position:relative;touch-action:none;flex:0 0 auto}
+#knob{width:50px;height:50px;border-radius:50%;background:#b91c1cb8;position:absolute;left:37px;top:37px}
+.btns{display:grid;grid-template-columns:58px 78px;gap:8px;align-items:end}
+.btns button{height:58px;border-radius:50%;font-size:11px;background:#7f1d1db8;padding:2px}
+#fire{background:#dc2626d9;font-size:15px;height:78px}
+@media (orientation:landscape) and (max-height:500px){
+ #joy{width:104px;height:104px}#knob{left:27px;top:27px}
+ .btns{grid-template-columns:50px 68px}.btns button{height:50px}#fire{height:68px}}
+#hint{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:none;background:#000a;border-radius:99px;
+ padding:5px 12px;font-size:12px;white-space:nowrap;bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+body.playing #hint{display:block}
+@media (max-width:560px) and (pointer:coarse){#hint{display:none!important}}
 </style></head><body>
+<div id=app>
 <div id=bar><a href="index.html">← Меню</a><span>🔥 DOOM</span><span id=who></span><span class=sp></span>
-<button id=fs>⛶</button><button id=esc>ESC</button></div>
+<button id=rot title="Горизонтально">📱↔</button><button id=fs title="Во весь экран">⛶</button><button id=esc>⏸ Меню</button></div>
 <div id=wrap><canvas id=canvas tabindex=0 oncontextmenu="event.preventDefault()"></canvas>
-<div id=load><h2>🔥 DOOM</h2>
-<div>Настоящий движок Doom (doomgeneric, открытый код id Software) + Freedoom.<br>
-Настоящие уровни, оружие, монстры, аптечки-сердечки, броня, ключи, боссы.</div>
+<div id=load><h2>DOOM</h2>
+<div>Настоящий движок Doom + Freedoom.<br>Уровни, оружие, монстры, ключи, боссы.</div>
 <button id=start>▶ ИГРАТЬ</button>
-<small>Загрузка ~30 МБ один раз, потом из кэша. После загрузки: Enter или тап — меню игры.
-📱 Джойстик слева, свайп по экрану — взгляд, ОГОНЬ справа, всё одновременно.
-⌨️ Стрелки/WASD, Ctrl огонь, пробел действие, Shift бег, 1–7 оружие, Tab карта.</small>
-<div id=st></div></div></div>
+<button id=rotate>📱↔ Горизонтально — поверни телефон</button>
+<div id=progwrap><div id=progbar></div></div><div id=prog></div>
+<small>Один тап — и ты в игре. Загрузка ~30 МБ один раз, потом из кэша.<br>
+📱 Джойстик слева (вбок — стрейф), свайп по экрану — взгляд, ОГОНЬ справа. Всё одновременно.<br>
+⌨️ Кликни по игре: мышь — взгляд, клик — огонь. WASD/стрелки, Ctrl огонь, пробел дверь, Shift бег, 1–7 оружие.</small></div></div>
 <div id=ctl><div id=joy><div id=knob></div></div>
-<div class=btns><button data-k="Space">🚪<br>Дверь</button><button id=fire data-k="ControlLeft">🔫<br>ОГОНЬ</button>
-<button id=wcycle>🔀<br>Оружие</button><button data-k="Enter">⏎<br>Enter</button></div></div>
-<div id=weap><button data-w="Digit1">1</button><button data-w="Digit2">2</button><button data-w="Digit3">3</button><button data-w="Digit4">4</button><button data-w="Digit5">5</button><button data-w="Digit6">6</button><button data-w="Digit7">7</button></div>
+<div class=btns><button id=wcycle>🔀<br>Оружие</button><button id=fire data-k="ControlLeft">🔫<br>ОГОНЬ</button>
+<button data-k="Space">🚪<br>Дверь</button><button data-k="ShiftLeft">🏃<br>Бег</button></div></div>
+<div id=hint>Клик по игре — мышь и клавиатура · WASD движение · мышь взгляд · клик огонь · ⏸ меню</div>
+</div>
 <script>
 var tg=window.Telegram&&Telegram.WebApp;
-try{tg.ready();tg.expand();if(tg.requestFullscreen)tg.requestFullscreen();
- if(tg.disableVerticalSwipes)tg.disableVerticalSwipes()}catch(e){}
+try{tg.ready();tg.expand();if(tg.disableVerticalSwipes)tg.disableVerticalSwipes()}catch(e){}
 try{var u=tg.initDataUnsafe.user;if(u)document.getElementById('who').textContent='· '+(u.first_name||'')}catch(e){}
-var stats=JSON.parse(localStorage.getItem('doom_stats')||'{"sessions":0,"seconds":0}');
-document.getElementById('st').textContent='Сессий: '+stats.sessions+' · сыграно минут: '+Math.round(stats.seconds/60);
-setInterval(function(){stats.seconds+=5;localStorage.setItem('doom_stats',JSON.stringify(stats))},5000);
 var cv=document.getElementById('canvas');
+function isRotated(){return document.body.classList.contains('rotated')}
+// Orientation lock is silently ignored in many Telegram WebViews, so the
+// reliable path is rotating the game itself with CSS (see body.rotated).
+function toggleRotate(){
+ if(isRotated()){document.body.classList.remove('rotated')}
+ else if(window.innerWidth>window.innerHeight){
+  // already landscape: just try fullscreen, no CSS rotation needed
+  try{if(tg&&tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
+ }else{
+  document.body.classList.add('rotated');
+  try{if(tg&&tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
+ }
+ var label=isRotated()?'📱↔ Вертикально':'📱↔ Горизонтально — поверни телефон';
+ document.getElementById('rotate').textContent=label;
+ document.getElementById('rot').textContent=isRotated()?'↔📱':'📱↔';
+ setTimeout(function(){cv.focus()},50);
+}
+document.getElementById('rotate').onclick=toggleRotate;
+document.getElementById('rot').onclick=toggleRotate;
+document.getElementById('fs').onclick=function(){
+ try{if(tg&&tg.requestFullscreen)tg.requestFullscreen();
+     else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}
+ setTimeout(function(){cv.focus()},50)};
 function key(code,down){
  var kc={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,ControlLeft:17,ShiftLeft:16,
-  Space:32,Enter:13,Escape:27,Tab:9,Comma:188,Period:190}[code]||0;
+  Space:32,Enter:13,Escape:27,Tab:9,Comma:188,Period:190,AltLeft:18}[code]||0;
  if(code.indexOf('Digit')==0)kc=48+ +code.slice(5);
- var opts={code:code,key:code,bubbles:true,cancelable:true,keyCode:kc,which:kc};
- var ev=new KeyboardEvent(down?'keydown':'keyup',opts);
+ var kv={Space:' ',ControlLeft:'Control',ShiftLeft:'Shift',AltLeft:'Alt',Comma:',',Period:'.'}[code]||
+  (code.indexOf('Digit')==0?code.slice(5):code);
+ var ev=new KeyboardEvent(down?'keydown':'keyup',{code:code,key:kv,bubbles:true,cancelable:true,keyCode:kc,which:kc});
  try{Object.defineProperty(ev,'keyCode',{get:function(){return kc}});
      Object.defineProperty(ev,'which',{get:function(){return kc}})}catch(e){}
+ ev.__synthetic=1;
  cv.dispatchEvent(ev);document.dispatchEvent(ev)}
-function tap(code){key(code,true);setTimeout(function(){key(code,false)},90)}
+function tap(code){key(code,true);setTimeout(function(){key(code,false)},110)}
 document.querySelectorAll('[data-k]').forEach(function(b){var k=b.dataset.k;
- b.addEventListener('pointerdown',function(e){e.preventDefault();key(k,true)});
- ['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){key(k,false)})})});
-document.querySelectorAll('[data-w]').forEach(function(b){b.addEventListener('click',function(){tap(b.dataset.w)})});
-var wn=1;document.getElementById('wcycle').addEventListener('click',function(){wn=wn%7+1;tap('Digit'+wn)});
-document.getElementById('esc').onclick=function(){tap('Escape')};
-document.getElementById('fs').onclick=function(){var w=document.getElementById('wrap');
- if(w.requestFullscreen)w.requestFullscreen();try{if(tg.requestFullscreen)tg.requestFullscreen()}catch(e){}};
-// WASD -> arrows for desktop (Doom default binds arrows)
-var WASD={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight'};
+ b.addEventListener('pointerdown',function(e){e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}key(k,true)});
+ ['pointerup','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){key(k,false);cv.focus()})})});
+var wn=1;document.getElementById('wcycle').addEventListener('click',function(){wn=wn%7+1;tap('Digit'+wn);this.blur();cv.focus()});
+document.getElementById('esc').onclick=function(){tap('Escape');this.blur();cv.focus()};
+// WASD: W/S forward/back, A/D strafe (Doom , .), Q/E turn
+var MAP={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyQ:'ArrowLeft',KeyE:'ArrowRight'};
+var GAMEKEYS=/^(Arrow(Up|Down|Left|Right)|Digit[1-7]|Space|Enter|Escape|Tab|Control(Left|Right)|Shift(Left|Right)|Key[WASDQE])$/;
 ['keydown','keyup'].forEach(function(t){window.addEventListener(t,function(e){
- if(WASD[e.code]&&!e.__mapped){var ev=new KeyboardEvent(t,{code:WASD[e.code],key:WASD[e.code],bubbles:true});
-  ev.__mapped=1;cv.dispatchEvent(ev)}})});
-// joystick -> arrows, independent pointer: move+look+fire simultaneously
+ if(e.__synthetic)return;
+ if(GAMEKEYS.test(e.code)){
+  // keep Space/Enter/arrows from activating overlay buttons or scrolling,
+  // and pull focus back to the canvas so SDL keeps receiving keys
+  e.preventDefault();
+  if(document.activeElement&&document.activeElement!==cv&&document.activeElement.blur)
+   document.activeElement.blur();
+  if(document.activeElement!==cv)cv.focus();
+ }
+ if(e.code==='KeyA')setStrafe(t==='keydown'?-1:0);
+ else if(e.code==='KeyD')setStrafe(t==='keydown'?1:0);
+ else if(MAP[e.code])key(MAP[e.code],t==='keydown');
+},true)});
+// joystick: up/down move, left/right STRAFE; independent pointer
 var joy=document.getElementById('joy'),knob=document.getElementById('knob'),held={};
 function setHeld(code,on){if(held[code]==on)return;held[code]=on;key(code,on)}
-function joyMove(e){var r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+64),dy=e.clientY-(r.top+64);
- var m=Math.min(40,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
- knob.style.left=(38+Math.cos(a)*m)+'px';knob.style.top=(38+Math.sin(a)*m)+'px';
- setHeld('ArrowUp',dy<-16);setHeld('ArrowDown',dy>16);
- setHeld('ArrowLeft',dx<-16);setHeld('ArrowRight',dx>16)}
-joy.addEventListener('pointerdown',function(e){e.preventDefault();joy.setPointerCapture(e.pointerId);joyMove(e)});
+var strafeDir=0;
+function setStrafe(dir){if(strafeDir===dir)return;
+ if(strafeDir<0){key('ArrowLeft',false);key('Comma',false)}
+ if(strafeDir>0){key('ArrowRight',false);key('Period',false)}
+ strafeDir=dir;
+ if(dir){key('AltLeft',true);key(dir<0?'ArrowLeft':'ArrowRight',true);key(dir<0?'Comma':'Period',true)}
+ else key('AltLeft',false)}
+function joyMove(e){var r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ var dx=e.clientX-cx,dy=e.clientY-cy;
+ if(isRotated()){var t=dx;dx=dy;dy=-t} // screen coords -> rotated game coords
+ var m=Math.min(r.width/2-14,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
+ knob.style.left=(r.width/2-25+Math.cos(a)*m)+'px';knob.style.top=(r.height/2-25+Math.sin(a)*m)+'px';
+ setHeld('ArrowUp',dy<-14);setHeld('ArrowDown',dy>14);
+ setStrafe(dx<-14?-1:(dx>14?1:0))}
+joy.addEventListener('pointerdown',function(e){e.preventDefault();try{joy.setPointerCapture(e.pointerId)}catch(x){}joyMove(e)});
 joy.addEventListener('pointermove',function(e){if(e.buttons)joyMove(e)});
 ['pointerup','pointercancel'].forEach(function(ev){joy.addEventListener(ev,function(){
- knob.style.left='38px';knob.style.top='38px';
- ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].forEach(function(k){setHeld(k,false)})})});
-// look: drag on canvas -> turn (works while joystick and fire are held)
-var look=null;
-cv.addEventListener('pointerdown',function(e){look=e.clientX;cv.focus()});
-cv.addEventListener('pointermove',function(e){if(look===null)return;var dx=e.clientX-look;
- if(dx>12){tap('ArrowRight');look=e.clientX}if(dx<-12){tap('ArrowLeft');look=e.clientX}});
-['pointerup','pointercancel'].forEach(function(ev){cv.addEventListener(ev,function(){look=null})});
+ knob.style.left='';knob.style.top='';knob.style.left='calc(50% - 25px)';knob.style.top='calc(50% - 25px)';
+ ['ArrowUp','ArrowDown'].forEach(function(k){setHeld(k,false)});setStrafe(0)})});
+// look: drag on canvas holds turn key while dragging (smooth, simultaneous with joy+fire)
+// mouse: click = fire + pointer lock where available, movement = look, wheel = weapon
+var look=null,turning=null,turnTimer=null;
+function setTurn(code){if(turning===code)return;if(turning)key(turning,false);turning=code;if(code)key(code,true)}
+function lookDelta(dx){
+ if(dx>10)setTurn('ArrowRight');else if(dx<-10)setTurn('ArrowLeft');else setTurn(null)}
+cv.addEventListener('pointerdown',function(e){
+ look=isRotated()?e.clientY:e.clientX;cv.focus();
+ if(e.pointerType==='mouse'&&document.body.classList.contains('playing')){
+  e.preventDefault();key('ControlLeft',true);
+  if(cv.requestPointerLock&&document.pointerLockElement!==cv){
+   try{var p=cv.requestPointerLock();if(p&&p.catch)p.catch(function(){})}catch(x){}}
+ }});
+cv.addEventListener('pointermove',function(e){
+ if(document.pointerLockElement===cv){
+  var mx=e.movementX||0;
+  if(Math.abs(mx)>2){lookDelta(mx*4);
+   clearTimeout(turnTimer);turnTimer=setTimeout(function(){setTurn(null)},90)}
+  return}
+ if(look===null)return;
+ lookDelta((isRotated()?e.clientY:e.clientX)-look)});
+['pointerup','pointercancel'].forEach(function(ev){cv.addEventListener(ev,function(e){
+ look=null;setTurn(null);
+ if(e.pointerType==='mouse')key('ControlLeft',false)})});
+cv.addEventListener('wheel',function(e){
+ if(!document.body.classList.contains('playing'))return;
+ e.preventDefault();wn=(wn+(e.deltaY>0?0:5))%7+1;tap('Digit'+wn)},{passive:false});
+document.addEventListener('pointerlockchange',function(){
+ if(document.pointerLockElement!==cv){setTurn(null);key('ControlLeft',false)}});
+var started=false;
 document.getElementById('start').onclick=function(){
- stats.sessions++;localStorage.setItem('doom_stats',JSON.stringify(stats));
- document.getElementById('load').innerHTML='<h2>Загрузка DOOM…</h2><div id=prog></div><small>~30 МБ, один раз</small>';
+ if(started)return;started=true;
+ var st=document.getElementById('start');st.style.display='none';
+ document.getElementById('rotate').style.display='none';
+ document.getElementById('progwrap').style.display='block';
+ document.getElementById('prog').textContent='Загрузка DOOM…';
  window.Module={canvas:cv,arguments:['-iwad','doom1.wad'],
   locateFile:function(p){return 'doom/'+p},
   print:function(t){console.log(t)},printErr:function(t){console.warn(t)},
-  setStatus:function(t){var p=document.getElementById('prog');if(p)p.textContent=t;
-   if(!t){var l=document.getElementById('load');if(l)l.style.display='none';cv.focus()}},
-  onRuntimeInitialized:function(){var l=document.getElementById('load');
-   if(l)l.style.display='none';cv.focus()}};
- var s=document.createElement('script');s.src='doom/doomgeneric.js';document.body.appendChild(s)};
+  setStatus:function(t){var p=document.getElementById('prog');if(!p)return;
+   var m=/\((\d+)\/(\d+)\)/.exec(t||'');
+   if(m){var pc=Math.round(100*m[1]/m[2]);
+    document.getElementById('progbar').style.width=pc+'%';
+    p.textContent='Загрузка DOOM… '+pc+'% ('+Math.round(m[1]/1048576)+' / '+Math.round(m[2]/1048576)+' МБ)'}
+   else if(t)p.textContent=t},
+  onRuntimeInitialized:function(){
+   document.getElementById('load').style.display='none';
+   document.body.classList.add('playing');cv.focus();
+   // one tap -> straight into the game: title -> menu -> New Game -> episode -> skill
+   [900,1700,2500,3300].forEach(function(ms){setTimeout(function(){tap('Enter')},ms)});
+  }};
+ var s=document.createElement('script');s.src='doom/doomgeneric.js';
+ s.onerror=function(){document.getElementById('prog').textContent='Не загрузилось. Проверь интернет и обнови страницу.';started=false;st.style.display=''};
+ document.body.appendChild(s)};
 </script></body></html>

@@ -1,0 +1,316 @@
+<!doctype html><html lang=ru><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DOOM онлайн — настоящий, 2–4 игрока</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0a0505;color:#fff;font-family:system-ui;user-select:none;-webkit-user-select:none;overflow:hidden;overscroll-behavior:none}
+body{height:100dvh}
+#app{display:flex;flex-direction:column;height:100dvh}
+body.rotated #app{position:fixed;left:50%;top:50%;width:100dvh;height:100vw;
+ transform:translate(-50%,-50%) rotate(90deg)}
+
+body.rotated #joy{width:104px;height:104px}
+body.rotated .btns{grid-template-columns:50px 68px}
+body.rotated .btns button{height:50px}body.rotated #fire{height:68px}
+#bar{display:flex;gap:8px;align-items:center;flex:0 0 auto;z-index:5;background:#1a0808;font-weight:700;font-size:14px;
+ padding:calc(4px + var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))) calc(8px + env(safe-area-inset-right,0px)) 4px calc(8px + env(safe-area-inset-left,0px))}
+#bar a{color:#fbbf24;text-decoration:none;white-space:nowrap;padding:6px 2px}
+#bar .sp{flex:1}
+button{background:#7f1d1d;color:#fff;border:0;border-radius:10px;padding:8px 11px;font-weight:700;touch-action:none;font:inherit;cursor:pointer}
+button:active{transform:scale(.96)}
+#wrap{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
+/* SDL/Emscripten breaks if CSS size != canvas attribute size (800x600):
+   keep canvas fixed and scale it with transform to fit the screen */
+canvas{display:block;background:#000;touch-action:none;image-rendering:pixelated;
+ width:800px;height:600px;flex:0 0 auto;transform-origin:center center}
+@media (orientation:landscape){#bar{padding-top:2px;padding-bottom:2px;font-size:12px}}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;
+ background:#0a0505f2;text-align:center;padding:20px;z-index:8;overflow:auto}
+#load h2{margin:0;font-size:32px;letter-spacing:3px;color:#f87171}
+.big{font-size:19px;padding:16px 22px;background:#b91c1c;border-radius:14px;min-width:min(340px,88vw)}
+.alt{background:#292524;border:1px solid #fbbf2455;color:#fbbf24}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.row button.sel{background:#dc2626;color:#fff}
+input{font:inherit;font-size:17px;padding:13px;border-radius:12px;border:1px solid #fbbf2455;
+ background:#1c1917;color:#fff;text-transform:uppercase;text-align:center;width:170px}
+small{opacity:.85;max-width:520px;line-height:1.5}
+#progwrap{width:min(420px,86vw);height:14px;background:#292524;border-radius:99px;overflow:hidden;display:none}
+#progbar{height:100%;width:0;background:#dc2626;transition:width .2s}
+#prog{font-size:15px;min-height:20px}
+#share{display:none;background:#1c1917;border:1px solid #fbbf2455;border-radius:12px;padding:12px;max-width:88vw}
+#share b{color:#fbbf24;font-size:20px;letter-spacing:2px}
+#ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;
+ padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+body.playing #ctl{display:flex}
+#ctl>*{pointer-events:auto}
+#joy{width:124px;height:124px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff33;position:relative;touch-action:none;flex:0 0 auto}
+#knob{width:50px;height:50px;border-radius:50%;background:#b91c1cb8;position:absolute;left:calc(50% - 25px);top:calc(50% - 25px)}
+.btns{display:grid;grid-template-columns:58px 78px;gap:8px;align-items:end}
+.btns button{height:58px;border-radius:50%;font-size:11px;background:#7f1d1db8;padding:2px}
+#fire{background:#dc2626d9;font-size:15px;height:78px}
+@media (orientation:landscape) and (max-height:500px){
+ #joy{width:104px;height:104px}
+ .btns{grid-template-columns:50px 68px}.btns button{height:50px}#fire{height:68px}}
+#hint{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:none;background:#000a;border-radius:99px;
+ padding:5px 12px;font-size:12px;white-space:nowrap;bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+body.playing #hint{display:block}
+@media (max-width:560px) and (pointer:coarse){#hint{display:none!important}}
+</style></head><body>
+<div id=app>
+<div id=bar><a href="index.html">← Меню</a><span>🌐 DOOM онлайн</span><span id=who></span><span class=sp></span>
+<button id=rot title="Горизонтально">📱↔</button><button id=fs title="Во весь экран">⛶</button><button id=esc>⏸ Меню</button></div>
+<div id=wrap><canvas id=canvas tabindex=0 oncontextmenu="event.preventDefault()"></canvas>
+<div id=load><h2>DOOM ОНЛАЙН</h2>
+<div>Настоящий Doom (Chocolate Doom + Freedoom) вдвоём–вчетвером.<br>
+Хост создаёт игру, друзья подключаются — старт сам, когда все собрались.</div>
+<div class=row id=pcount><span>Игроков:</span>
+<button data-n=2 class=sel>2</button><button data-n=3>3</button><button data-n=4>4</button></div>
+<div class=row id=pmode>
+<button data-m=coop class=sel>🤝 Кооператив</button><button data-m=deathmatch>💀 Deathmatch</button></div>
+<button class=big id=pub>🌐 Публичная игра — со всеми</button>
+<button class="big alt" id=create>🔐 Создать приватную комнату</button>
+<div class=row><input id=code placeholder="DN-XXXXXX" maxlength=9>
+<button class=alt id=join style="padding:13px 18px">Войти по коду</button></div>
+<div id=share></div>
+<button class=big id=hoststart style="display:none">▶ СТАРТ — все собрались</button>
+<button class=alt id=rotate>📱↔ Горизонтально — поверни телефон</button>
+<div id=progwrap><div id=progbar></div></div><div id=prog></div>
+<small>Загрузка ~30 МБ один раз, потом из кэша.<br>
+📱 Джойстик слева (вбок — стрейф), свайп — взгляд, ОГОНЬ справа. Всё одновременно.<br>
+⌨️ Кликни по игре: мышь — взгляд, клик — огонь. WASD/стрелки, Ctrl огонь, пробел дверь, Shift бег, 1–7 оружие.</small></div></div>
+<div id=ctl><div id=joy><div id=knob></div></div>
+<div class=btns><button id=wcycle>🔀<br>Оружие</button><button id=fire data-k="ControlLeft">🔫<br>ОГОНЬ</button>
+<button data-k="Space">🚪<br>Дверь</button><button data-k="ShiftLeft">🏃<br>Бег</button></div></div>
+<div id=hint>Клик по игре — мышь и клавиатура · WASD движение · мышь взгляд · клик огонь</div>
+</div>
+<script>
+var tg=window.Telegram&&Telegram.WebApp;
+try{tg.ready();tg.expand();if(tg.disableVerticalSwipes)tg.disableVerticalSwipes()}catch(e){}
+try{var u=tg.initDataUnsafe.user;if(u)document.getElementById('who').textContent='· '+(u.first_name||'')}catch(e){}
+var cv=document.getElementById('canvas');
+function fitCanvas(){
+ var w=document.getElementById('wrap');
+ cv.style.width=cv.width+'px';cv.style.height=cv.height+'px';
+ var s=Math.min(w.clientWidth/cv.width,w.clientHeight/cv.height);
+ cv.style.transform='scale('+s+')';
+}
+window.addEventListener('resize',fitCanvas);
+setInterval(fitCanvas,1000);fitCanvas();
+function isRotated(){return document.body.classList.contains('rotated')}
+function toggleRotate(){
+ if(isRotated()){document.body.classList.remove('rotated')}
+ else if(window.innerWidth>window.innerHeight){
+  try{if(tg&&tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
+ }else{
+  document.body.classList.add('rotated');
+  try{if(tg&&tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
+ }
+ document.getElementById('rotate').textContent=isRotated()?'📱↔ Вертикально':'📱↔ Горизонтально — поверни телефон';
+ document.getElementById('rot').textContent=isRotated()?'↔📱':'📱↔';
+ setTimeout(function(){cv.focus()},50);
+}
+document.getElementById('rotate').onclick=toggleRotate;
+document.getElementById('rot').onclick=toggleRotate;
+document.getElementById('fs').onclick=function(){
+ try{if(tg&&tg.requestFullscreen)tg.requestFullscreen();
+     else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}
+ setTimeout(function(){cv.focus()},50)};
+function key(code,down){
+ var kc={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,ControlLeft:17,ShiftLeft:16,
+  Space:32,Enter:13,Escape:27,Tab:9,Comma:188,Period:190,AltLeft:18}[code]||0;
+ if(code.indexOf('Digit')==0)kc=48+ +code.slice(5);
+ var kv={Space:' ',ControlLeft:'Control',ShiftLeft:'Shift',AltLeft:'Alt',Comma:',',Period:'.'}[code]||
+  (code.indexOf('Digit')==0?code.slice(5):code);
+ var ev=new KeyboardEvent(down?'keydown':'keyup',{code:code,key:kv,bubbles:true,cancelable:true,keyCode:kc,which:kc});
+ try{Object.defineProperty(ev,'keyCode',{get:function(){return kc}});
+     Object.defineProperty(ev,'which',{get:function(){return kc}})}catch(e){}
+ ev.__synthetic=1;
+ cv.dispatchEvent(ev);document.dispatchEvent(ev)}
+function tap(code){key(code,true);setTimeout(function(){key(code,false)},110)}
+document.querySelectorAll('[data-k]').forEach(function(b){var k=b.dataset.k;
+ b.addEventListener('pointerdown',function(e){e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}key(k,true)});
+ ['pointerup','pointercancel'].forEach(function(ev){b.addEventListener(ev,function(){key(k,false);cv.focus()})})});
+var wn=1;document.getElementById('wcycle').addEventListener('click',function(){wn=wn%7+1;tap('Digit'+wn);this.blur();cv.focus()});
+document.getElementById('esc').onclick=function(){tap('Escape');this.blur();cv.focus()};
+var MAP={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyQ:'ArrowLeft',KeyE:'ArrowRight'};
+var GAMEKEYS=/^(Arrow(Up|Down|Left|Right)|Digit[1-7]|Space|Enter|Escape|Tab|Control(Left|Right)|Shift(Left|Right)|Key[WASDQE])$/;
+['keydown','keyup'].forEach(function(t){window.addEventListener(t,function(e){
+ if(e.__synthetic)return;
+ if(GAMEKEYS.test(e.code)){
+  e.preventDefault();
+  if(document.activeElement&&document.activeElement!==cv&&document.activeElement.blur)
+   document.activeElement.blur();
+  if(document.activeElement!==cv)cv.focus();
+ }
+ if(e.code==='KeyA')setStrafe(t==='keydown'?-1:0);
+ else if(e.code==='KeyD')setStrafe(t==='keydown'?1:0);
+ else if(MAP[e.code])key(MAP[e.code],t==='keydown');
+},true)});
+var joy=document.getElementById('joy'),knob=document.getElementById('knob'),held={};
+function setHeld(code,on){if(held[code]==on)return;held[code]=on;key(code,on)}
+var strafeDir=0;
+function setStrafe(dir){if(strafeDir===dir)return;
+ if(strafeDir<0){key('ArrowLeft',false);key('Comma',false)}
+ if(strafeDir>0){key('ArrowRight',false);key('Period',false)}
+ strafeDir=dir;
+ if(dir){key('AltLeft',true);key(dir<0?'ArrowLeft':'ArrowRight',true);key(dir<0?'Comma':'Period',true)}
+ else key('AltLeft',false)}
+function joyMove(e){var r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ var dx=e.clientX-cx,dy=e.clientY-cy;
+ if(isRotated()){var t=dx;dx=dy;dy=-t}
+ var m=Math.min(r.width/2-14,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
+ knob.style.left=(r.width/2-25+Math.cos(a)*m)+'px';knob.style.top=(r.height/2-25+Math.sin(a)*m)+'px';
+ setHeld('ArrowUp',dy<-14);setHeld('ArrowDown',dy>14);
+ setStrafe(dx<-14?-1:(dx>14?1:0))}
+joy.addEventListener('pointerdown',function(e){e.preventDefault();try{joy.setPointerCapture(e.pointerId)}catch(x){}joyMove(e)});
+joy.addEventListener('pointermove',function(e){if(e.buttons)joyMove(e)});
+['pointerup','pointercancel'].forEach(function(ev){joy.addEventListener(ev,function(){
+ knob.style.left='calc(50% - 25px)';knob.style.top='calc(50% - 25px)';
+ ['ArrowUp','ArrowDown'].forEach(function(k){setHeld(k,false)});setStrafe(0)})});
+var look=null,turning=null,turnTimer=null;
+function setTurn(code){if(turning===code)return;if(turning)key(turning,false);turning=code;if(code)key(code,true)}
+function lookDelta(dx){
+ if(dx>10)setTurn('ArrowRight');else if(dx<-10)setTurn('ArrowLeft');else setTurn(null)}
+cv.addEventListener('pointerdown',function(e){
+ look=isRotated()?e.clientY:e.clientX;cv.focus();
+ if(e.pointerType==='mouse'&&document.body.classList.contains('playing')){
+  e.preventDefault();key('ControlLeft',true);
+  if(cv.requestPointerLock&&document.pointerLockElement!==cv){
+   try{var p=cv.requestPointerLock();if(p&&p.catch)p.catch(function(){})}catch(x){}}
+ }});
+cv.addEventListener('pointermove',function(e){
+ if(document.pointerLockElement===cv){
+  var mx=e.movementX||0;
+  if(Math.abs(mx)>2){lookDelta(mx*4);
+   clearTimeout(turnTimer);turnTimer=setTimeout(function(){setTurn(null)},90)}
+  return}
+ if(look===null)return;
+ lookDelta((isRotated()?e.clientY:e.clientX)-look)});
+['pointerup','pointercancel'].forEach(function(ev){cv.addEventListener(ev,function(e){
+ look=null;setTurn(null);
+ if(e.pointerType==='mouse')key('ControlLeft',false)})});
+cv.addEventListener('wheel',function(e){
+ if(!document.body.classList.contains('playing'))return;
+ e.preventDefault();wn=(wn+(e.deltaY>0?0:5))%7+1;tap('Digit'+wn)},{passive:false});
+document.addEventListener('pointerlockchange',function(){
+ if(document.pointerLockElement!==cv){setTurn(null);key('ControlLeft',false)}});
+
+// ---- lobby ----
+var players=2,mode='coop',started=false;
+document.querySelectorAll('#pcount button').forEach(function(b){b.onclick=function(){
+ players=+b.dataset.n;
+ document.querySelectorAll('#pcount button').forEach(function(x){x.classList.toggle('sel',x===b)})}});
+document.querySelectorAll('#pmode button').forEach(function(b){b.onclick=function(){
+ mode=b.dataset.m;
+ document.querySelectorAll('#pmode button').forEach(function(x){x.classList.toggle('sel',x===b)})}});
+function prog(t,pc){document.getElementById('prog').textContent=t||'';
+ if(pc!=null){document.getElementById('progwrap').style.display='block';
+  document.getElementById('progbar').style.width=pc+'%'}}
+function api(path,body){return fetch(path,{method:'POST',
+ headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+ .then(function(r){return r.json()})}
+function lobby(path,body){
+ if(started)return;
+ prog('Подключаюсь к комнате…');
+ api(path,body).then(function(room){
+  if(room.error){prog(room.hint||'Не получилось. Попробуй ещё раз.');return}
+  startGame(room);
+ }).catch(function(){prog('Сервер недоступен. Проверь интернет и попробуй ещё раз.')});
+}
+document.getElementById('pub').onclick=function(){
+ lobby('/api/doomnet/public',{players:players,mode:mode})};
+document.getElementById('create').onclick=function(){
+ lobby('/api/doomnet/create',{players:players,mode:mode})};
+document.getElementById('join').onclick=function(){
+ var c=document.getElementById('code').value.trim();
+ if(!c){prog('Введи код комнаты, например DN-ABC123');return}
+ lobby('/api/doomnet/join',{code:c})};
+// deep link ?join=DN-XXXXXX or ?public=1
+var qs=new URLSearchParams(location.search);
+if(qs.get('join'))document.getElementById('code').value=qs.get('join');
+
+function fetchProgress(url,label){
+ return fetch(url).then(function(r){
+  if(!r.ok)throw new Error(url);
+  var total=+r.headers.get('Content-Length')||0,got=0,chunks=[];
+  var reader=r.body.getReader();
+  function pump(){return reader.read().then(function(x){
+   if(x.done)return new Blob(chunks).arrayBuffer();
+   chunks.push(x.value);got+=x.value.length;
+   if(total)prog(label+' '+Math.round(100*got/total)+'% ('+
+     Math.round(got/1048576)+' / '+Math.round(total/1048576)+' МБ)',
+     Math.round(100*got/total));
+   return pump()})}
+  return pump()});
+}
+function startGame(room){
+ if(started)return;started=true;
+ ['pub','create','join','rotate'].forEach(function(id){
+  document.getElementById(id).style.display='none'});
+ document.getElementById('code').style.display='none';
+ var share=document.getElementById('share');
+ if(room.role==='host'&&!room.public){
+  share.style.display='block';
+  share.innerHTML='Код комнаты: <b>'+room.code+'</b><br>'+
+   '<small>Друг открывает DOOM онлайн и вводит этот код. '+
+   'Когда друзья подключатся, нажми СТАРТ ниже.</small>';
+ }
+ if(room.role==='host'){
+  var hs=document.getElementById('hoststart');
+  hs.style.display='block';
+  hs.onclick=function(){tap('Space');cv.focus()};
+ }
+ prog(room.role==='host'
+   ?'Ты хост. Дождись друзей и нажми СТАРТ.'
+   :'Подключился к комнате '+room.code+'. Ждём, пока хост нажмёт СТАРТ…');
+ var base=location.pathname.replace(/[^/]*$/,'');
+ var wsUrl=(location.protocol==='https:'?'wss://':'ws://')+location.host+
+   base+'api/doomnet/ws?room='+encodeURIComponent(room.code)+
+   '&token='+encodeURIComponent(room.token);
+ var iwad=qs.get('iwad')==='doom2.wad'?'doom2.wad':'doom1.wad';
+ // exact upstream cloudflare flow: -nodes 4, host presses Space to start
+ // when friends joined (empty slots leave the game)
+ var args=['-iwad',iwad,'-window','-nogui','-nomusic',
+   '-config','default.cfg','-servername','doomflare',
+   '-nodes','4','-wss',wsUrl];
+ if(qs.get('warp'))args.push('-warp','1',qs.get('warp'));
+ if(room.role==='host'){
+  args.push('-server','-privateserver','-dup','1');
+  if(room.mode==='deathmatch')args.push('-deathmatch');
+ }else{
+  args.push('-connect','1','-dup','1');
+ }
+ Promise.all([fetchProgress('doomnet/'+iwad,'Загрузка DOOM…'),
+              fetch('doomnet/default.cfg').then(function(r){return r.text()})])
+ .then(function(files){
+  window.Module={canvas:cv,arguments:args,noInitialRun:true,
+   locateFile:function(p){return 'doomnet/'+p},
+   print:function(t){console.log(t);
+     if(t.indexOf('doom: 10')===0||/game started/i.test(t)){
+       document.getElementById('hoststart').style.display='none';
+       document.getElementById('load').style.display='none';
+       document.body.classList.add('playing');cv.focus();}
+     if(t.indexOf('doom: 2')===0)prog('Соединение есть. Ждём остальных игроков…');
+     if(t.indexOf('doom: 1')===0||t.indexOf('doom: 7')===0)
+       prog('Не удалось подключиться к серверу игры. Обнови страницу и попробуй снова.');},
+   printErr:function(t){console.warn(t)},
+   onRuntimeInitialized:function(){
+    Module.FS.writeFile(iwad,new Uint8Array(files[0]));
+    Module.FS.writeFile('default.cfg',files[1]);
+    // show controls once engine is up; lobby overlay stays until game starts
+    document.body.classList.add('playing');
+    try{Module.callMain(args)}catch(e){console.warn(e)}
+    setTimeout(function(){
+      if(document.getElementById('load').style.display!=='none'&&
+         room.role!=='host'){
+        // client waiting screen is inside the engine canvas
+        document.getElementById('load').style.display='none';cv.focus();}
+    },4000);
+   }};
+  var s=document.createElement('script');s.src='doomnet/websockets-doom.js';
+  s.onerror=function(){prog('Не загрузилось. Проверь интернет и обнови страницу.');started=false};
+  document.body.appendChild(s);
+ }).catch(function(){prog('Не загрузилось. Проверь интернет и обнови страницу.');started=false});
+}
+</script></body></html>

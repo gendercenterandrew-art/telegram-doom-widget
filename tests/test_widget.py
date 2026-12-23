@@ -82,6 +82,15 @@ class RealDoomTests(unittest.TestCase):
         self.assertIn("100dvh", html)
         self.assertIn("viewport-fit=cover", html)
         self.assertIn("ControlLeft", html)     # fire button
+        # orientation: CSS rotation fallback (lock is ignored in WebViews)
+        self.assertIn("body.rotated #app", html)
+        self.assertIn("toggleRotate", html)
+        self.assertNotIn("orientation.lock(", html)
+        # mouse + keyboard: pointer lock, click fire, focus kept on canvas
+        self.assertIn("requestPointerLock", html)
+        self.assertIn("movementX", html)
+        self.assertIn("GAMEKEYS", html)
+        self.assertIn("e.preventDefault()", html)
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn("doom.html", index)      # launcher menu
         self.assertIn("hellmaze.html", index)

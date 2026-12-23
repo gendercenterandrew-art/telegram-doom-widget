@@ -1,30 +1,44 @@
 <!doctype html><html lang=ru><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Hell Maze — retro shooter</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-body{margin:0;background:#160b12;color:#fff;font-family:system-ui,sans-serif;user-select:none}
-#w{max-width:760px;margin:auto;padding:8px}body{min-height:100vh;background:radial-gradient(circle at 50% 0,#4a1020,#160b12 65%)}
-canvas{width:100%;display:block;border-radius:10px;background:#201018;touch-action:none}
-#h{display:flex;justify-content:space-between;font-weight:700;padding:5px 2px;font-size:14px}
-#c{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding:0 4px}
-#d{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
-#d button{font-size:26px;padding:0;border-radius:14px}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#160b12;color:#fff;font-family:system-ui,sans-serif;user-select:none;overflow:hidden}
+#w{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom))}
+#stage{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:10px;background:#201018;touch-action:none;object-fit:fill}
+#top{position:absolute;top:6px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;z-index:3;pointer-events:none}
+#top .pill{background:#000a;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px}
+#top button{pointer-events:auto}
+#hud{position:absolute;left:8px;right:8px;bottom:6px;z-index:3;display:flex;justify-content:center;pointer-events:none}
+#hud .pill{background:#000c;border:1px solid #a8324a;border-radius:999px;padding:7px 16px;font-weight:800;font-size:17px}
+#c{position:absolute;left:10px;right:10px;bottom:52px;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#c button{pointer-events:auto}
+#d{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:4px;opacity:.92}
+#d button{font-size:24px;padding:0;border-radius:14px}
 #d i{background:#ffffff14;border-radius:14px}
-button{font-size:24px;padding:13px 0;border:0;border-radius:12px;background:#5b2333;color:#fff;touch-action:none}
+button{font-size:20px;padding:10px 14px;border:0;border-radius:12px;background:#5b2333e6;color:#fff;touch-action:none}
 button:active{background:#a8324a}
-#f{background:#b91c1c;font-size:19px;font-weight:800;width:104px;height:104px;border-radius:50%}
-#gear{font-size:15px;padding:7px 12px;background:#0007}
+#f{background:#b91c1ce6;font-size:18px;font-weight:800;width:104px;height:104px;border-radius:50%}
+#gear,#rot{font-size:15px;padding:7px 12px;background:#000a}
+#hint{text-align:center;opacity:.85;font-size:13px;padding:5px}
+#menu{overflow:auto;max-height:46dvh}
 kbd{background:#fff2;border-radius:4px;padding:0 5px;font-family:inherit}
+body.rot #w{transform:rotate(90deg);transform-origin:center;width:100dvh;height:100dvw;left:calc((100dvw - 100dvh)/2);top:calc((100dvh - 100dvw)/2)}
+@media (orientation:landscape){#d{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}#f{width:88px;height:88px}#hint{display:none}}
 </style></head><body>
 <div id=w>
-<div id=h><span>🔥 HELL MAZE</span><span id=s></span><button id=gear>⚙️ Меню</button></div>
-<canvas id=g width=384 height=240 tabindex=0 title="Кликни сюда — и играй с клавиатуры"></canvas>
+<div id=stage>
+<canvas id=g width=384 height=240 tabindex=0 title="Кликни сюда — мышь и клавиатура"></canvas>
+<div id=top><span class=pill id=serverpill>🔥 HELL MAZE</span><span><button id=rot>📱↔</button> <button id=gear>⚙️ Меню</button></span></div>
 <div id=c>
 <div id=d><i></i><button data-k=u aria-label="Вперёд">▲</button><i></i><button data-k=l aria-label="Влево">◀</button><i></i><button data-k=r aria-label="Вправо">▶</button><i></i><button data-k=d aria-label="Назад">▼</button><i></i></div>
 <button id=f>🔫<br>ОГОНЬ</button>
 </div>
-<div style="text-align:center;opacity:.85;font-size:13px;padding:6px">⌨️ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / стрелки — движение · <kbd>Q</kbd>/<kbd>E</kbd> — шаг вбок · <kbd>Shift</kbd> — бег · <kbd>Пробел</kbd> — огонь<br>📱 Крест — движение · свайп по экрану — поворот · тап — огонь</div>
+<div id=hud><span class=pill id=s>❤️100</span></div>
+</div>
+<div style="text-align:center;opacity:.85;font-size:13px;padding:6px">⌨️ <kbd>WASD</kbd> движение и стрейф · <kbd>Q</kbd>/<kbd>E</kbd> поворот · мышь — взгляд, клик — огонь · <kbd>Пробел</kbd> огонь<br>📱 Крест — движение · свайп — поворот · 📱↔ — горизонтально</div>
 <div id=menu style="display:none">
 <div style="background:#0006;border-radius:12px;padding:8px;margin-top:8px;font-size:14px">
 <b>⚙️ Настройки</b>
@@ -91,8 +105,8 @@ var d=side?vy-ty:vx-tx,hit=side?P.x+d*dx:P.y+d*dy;
 return{d:Math.max(d,.05),t:(M[my]&&M[my][mx])||'1',s:side,f:hit-(hit|0)}}
 var COL={1:['#8a4b3a','#5f3128'],2:['#7a5c2e','#54401f'],3:['#5d4a7a','#403356'],4:['#38655a','#27473f']};
 function draw(t){var dt=Math.min(.05,(t-t0)/1000||0);t0=t;
-if(!dead){if(K.l)P.a-=2.4*SENS*dt;if(K.r)P.a+=2.4*SENS*dt;
-var mv=(K.u?1:0)-(K.d?1:0),st=(K.e?1:0)-(K.q?1:0),sp=3.1*(K.sh?1.6:1)*dt,nx=P.x+(Math.cos(P.a)*mv+Math.sin(P.a)*st)*sp,ny=P.y+(Math.sin(P.a)*mv+Math.cos(P.a)*st)*sp;
+if(!dead){if(K.q)P.a-=2.4*SENS*dt;if(K.e)P.a+=2.4*SENS*dt;
+var mv=(K.u?1:0)-(K.d?1:0),st=(K.r?1:0)-(K.l?1:0),sp=3.1*(K.sh?1.6:1)*dt,nx=P.x+(Math.cos(P.a)*mv-Math.sin(P.a)*st)*sp,ny=P.y+(Math.sin(P.a)*mv+Math.cos(P.a)*st)*sp;
 if(free(nx,P.y))P.x=nx;if(free(P.x,ny))P.y=ny;cd-=dt;fl-=dt;
 E.forEach(function(e){var d=Math.hypot(P.x-e.x,P.y-e.y);e.at-=dt;
 if(d>.75&&d<8&&los(e)){var vx=(P.x-e.x)/d*1.15*dt,vy=(P.y-e.y)/d*1.15*dt;
@@ -158,8 +172,8 @@ addEventListener('keyup',function(e){if(KEYMAP[e.code])K[KEYMAP[e.code]]=0});
 addEventListener('blur',function(){K={}});
 c.addEventListener('pointerdown',function(){c.focus()});
 var drag=null,dragT=0,dragMoved=0;
-c.addEventListener('pointerdown',function(e){drag=e.clientX;dragT=Date.now();dragMoved=0});
-c.addEventListener('pointermove',function(e){if(drag!==null){dragMoved+=Math.abs(e.clientX-drag);P.a+=(e.clientX-drag)*.006*SENS;drag=e.clientX}});
+c.addEventListener('pointerdown',function(e){drag=document.body.classList.contains('rot')?e.clientY:e.clientX;dragT=Date.now();dragMoved=0});
+c.addEventListener('pointermove',function(e){if(drag!==null){var v=document.body.classList.contains('rot')?e.clientY:e.clientX;dragMoved+=Math.abs(v-drag);P.a+=(v-drag)*.006*SENS*(document.body.classList.contains('rot')?-1:1);drag=v}});
 c.addEventListener('pointerup',function(e){if(drag!==null&&dragMoved<6&&Date.now()-dragT<300)shoot();drag=null});
 c.addEventListener('pointercancel',function(){drag=null});
 try{var tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();
@@ -194,7 +208,7 @@ function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;
 function mpRender(st){REMOTE=st.players.filter(function(p){return p.id!=MP.id});
  mpMode=st.mode||'combat';
  var title=(st.server&&st.server.title)||st.room;
- document.getElementById('mpstatus').textContent=title+' · онлайн: '+st.online+(mpMode=='peace'?' · 🕊 без урона':'');
+ document.getElementById('serverpill').textContent='🌐 '+title+' · '+st.online+' онлайн';document.getElementById('mpstatus').textContent=title+' · онлайн: '+st.online+(mpMode=='peace'?' · 🕊 без урона':'');
  document.getElementById('f').innerHTML=mpMode=='peace'?'🕊<br>МИР':'🔫<br>ОГОНЬ';
  document.getElementById('mponline').innerHTML=st.players.map(function(p){
   var m=MUTED[p.name];
@@ -291,6 +305,20 @@ fetch('/api/status').then(function(r){return r.json()}).then(function(st){
    if(!room&&sp.indexOf('priv_')==0)room=sp.slice(5);
    if(!room&&(sp=='main'||sp=='peace'))room=sp}}catch(e){}
  if(room)mpJoin(room)})();
+
+// --- rotate screen + mouse/keyboard like real Doom ---
+document.getElementById('rot').addEventListener('click',function(){
+ document.body.classList.toggle('rot');
+ try{var tg=window.Telegram&&Telegram.WebApp;if(tg&&tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
+ c.focus()});
+c.addEventListener('click',function(){c.focus();
+ if(matchMedia('(pointer:fine)').matches&&document.pointerLockElement!==c&&c.requestPointerLock)c.requestPointerLock()});
+document.addEventListener('mousemove',function(e){
+ if(document.pointerLockElement===c){P.a+=e.movementX*0.0022*SENS}});
+c.addEventListener('mousedown',function(e){
+ if(document.pointerLockElement===c&&e.button===0)shoot()});
+document.querySelectorAll('button').forEach(function(b){
+ b.addEventListener('pointerup',function(){setTimeout(function(){c.focus()},50)})});
 requestAnimationFrame(draw);
 </script>
 </body></html>

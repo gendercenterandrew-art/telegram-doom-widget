@@ -165,9 +165,27 @@ def voice_button(voice_url=""):
             if voice_url.startswith("https://t.me/") else None)
 
 
+def sibling_url(game_url, path):
+    """Gateway sibling page (../duo/) derived from GAME_URL .../doom/."""
+    if not game_url.startswith("https://"):
+        return ""
+    base = game_url.split("?")[0].rstrip("/")
+    if base.endswith("/doom"):
+        base = base[: -len("/doom")]
+    return base + path
+
+
+def page_button(game_url, label, path):
+    url = sibling_url(game_url, path)
+    return ({"text": label, "web_app": {"url": url}}
+            if url else {"text": label, "callback_data": "play"})
+
+
 def start_keyboard(game_url="", voice_url=""):
     return {"inline_keyboard": [
         [play_button(game_url, "▶ Настоящий DOOM")],
+        [page_button(game_url, "🧪 DOOM онлайн вдвоём (тест)", "/doom/doomnet.html"),
+         page_button(game_url, "🔥💧 Огонь и вода вдвоём", "/duo/")],
         [play_button(game_url, "🌐 Hell Maze: со всеми (мини-игра)", "main")],
         [play_button(game_url, "🕊 Hell Maze №2 — мирный", "peace"),
          {"text": "🔐 Приватный Hell Maze", "callback_data": "private"}],
